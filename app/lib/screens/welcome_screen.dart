@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'phone_login_screen.dart';
+import '../widgets/brand_art.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -10,7 +11,7 @@ class WelcomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      body: SafeArea(
+      body: GlowBackground(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
           child: Column(children: [
@@ -18,7 +19,10 @@ class WelcomeScreen extends StatelessWidget {
             const Spacer(),
             // Tutor + a live-looking opening line
             Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-              const TutorBadge(size: 190, speaking: true),
+              const TutorAvatar(tutorId: 'ivora', size: 180),
+              const Positioned(left: -70, bottom: 4, child: TutorAvatar(tutorId: 'arjun', size: 64)),
+              const Positioned(left: -40, top: 6, child: TutorAvatar(tutorId: 'meera', size: 52)),
+              const Positioned(right: -56, bottom: -6, child: TutorAvatar(tutorId: 'kabir', size: 58)),
               Positioned(
                 top: -18,
                 right: -64,
@@ -30,7 +34,7 @@ class WelcomeScreen extends StatelessWidget {
                 textAlign: TextAlign.center, style: t.headlineLarge),
             const SizedBox(height: 12),
             Text(
-              'Face-to-face practice with your AI coach. Corrections in your language, whenever you want.',
+              'Video-call practice with 4 AI tutors. Speak Hindi when you\'re stuck — they\'ll teach you the English.',
               textAlign: TextAlign.center,
               style: t.bodyLarge?.copyWith(color: IvoraColors.slate),
             ),
@@ -40,10 +44,10 @@ class WelcomeScreen extends StatelessWidget {
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneLoginScreen())),
             ),
             const SizedBox(height: 14),
-            Text('Ivora is an AI tutor, not a person.', style: t.bodySmall),
+            Text('Your tutors are AI, not real people.', style: t.bodySmall),
           ]),
         ),
-      ),
+      )),
     );
   }
 }

@@ -33,6 +33,8 @@ jobs:
           cache: true
 
       - name: Create Android/iOS project files + permissions
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: bash setup_platforms.sh
 
       - name: App icon

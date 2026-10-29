@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models.dart';
 import 'api.dart';
 import 'voice.dart';
+import 'notifications.dart';
 
 /// Holds login state + current user. Screens listen to it via Provider.
 class AppState extends ChangeNotifier {
@@ -13,6 +14,19 @@ class AppState extends ChangeNotifier {
   AppUser? user;
   Usage usage = Usage.fromJson(null);
   List<Scenario> scenarios = [];
+  List<Tutor> tutors = [];
+  int unread = 0;
+
+  /// In-app destination requested by a tapped notification ("learn", "wallet", "certificates"…).
+  String? pendingLink;
+  void openLink(String link) {
+    if (link.isEmpty) return;
+    pendingLink = link;
+    notifyListeners();
+  }
+
+  Tutor get tutor => tutors.firstWhere((t) => t.id == (user?.tutorId ?? 'ivora'),
+      orElse: () => tutors.isNotEmpty ? tutors.first : const Tutor.fallback());
   bool booting = true;
 
   bool get loggedIn => api.token != null && user != null;
@@ -26,13 +40,34 @@ class AppState extends ChangeNotifier {
   Future<void> boot() async {
     try {
       api.token = await _storage.read(key: _tokenKey);
-      if (api.token != null) await refreshMe();
+      if (api.token != null) {
+        await refreshMe();
+        if (user?.notify ?? true) Notifications.instance.enable(api);
+      }
     } catch (_) {
       // Offline or token invalid — user will see login
     }
     loadScenarios();
+    loadTutors();
+    if (api.token != null) refreshUnread();
     booting = false;
     notifyListeners();
+  }
+
+  Future<void> loadTutors() async {
+    try {
+      final r = await api.get('/api/tutors');
+      tutors = (r['tutors'] as List).map((e) => Tutor.fromJson(e)).toList();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> refreshUnread() async {
+    try {
+      final r = await api.get('/api/notifications');
+      unread = (r['unread'] as num?)?.toInt() ?? 0;
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> loadScenarios() async {
@@ -64,6 +99,8 @@ class AppState extends ChangeNotifier {
     await _storage.write(key: _tokenKey, value: api.token);
     user = AppUser.fromJson(r['user']);
     await refreshMe();
+    loadTutors();
+    if (user?.notify ?? true) Notifications.instance.enable(api);
     return r['isNew'] == true;
   }
 

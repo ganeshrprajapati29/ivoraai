@@ -8,7 +8,10 @@ class AppUser {
   final int dailyGoalMinutes, xp, streak, bestStreak, totalMinutes, totalCalls;
   final bool onboarded, placementDone;
   final String? photoUrl;
-  final int lessonsCompleted, certificates;
+  final int lessonsCompleted, certificates, wallet;
+  final String tutorId;
+  final bool notify;
+  final DateTime? premiumUntil;
 
   AppUser.fromJson(Map<String, dynamic> j)
       : id = '${j['id']}',
@@ -29,7 +32,11 @@ class AppUser {
         placementDone = j['placementDone'] == true,
         photoUrl = j['photoUrl'],
         lessonsCompleted = _i(j['lessonsCompleted']),
-        certificates = _i(j['certificates']);
+        certificates = _i(j['certificates']),
+        wallet = _i(j['wallet']),
+        tutorId = j['tutorId'] ?? 'ivora',
+        notify = j['notify'] != false,
+        premiumUntil = DateTime.tryParse('${j['premiumUntil'] ?? ''}')?.toLocal();
 
   bool get isPremium => plan == 'premium';
   String get firstName => (name ?? '').trim().split(' ').first;
@@ -251,4 +258,66 @@ class CertificateItem {
         url = j['url'] ?? '',
         averageScore = _i(j['averageScore']),
         issuedAt = DateTime.tryParse('${j['issuedAt']}')?.toLocal() ?? DateTime.now();
+}
+
+// ---------------- Tutors, notifications, wallet ----------------
+
+class Tutor {
+  final String id, name, tagline, gender;
+  Tutor.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        name = j['name'] ?? '',
+        tagline = j['tagline'] ?? '',
+        gender = j['gender'] ?? 'female';
+  const Tutor.fallback()
+      : id = 'ivora',
+        name = 'Ivora',
+        tagline = 'Warm, patient, your everyday coach',
+        gender = 'female';
+}
+
+class InboxItem {
+  final String id, type, title, body, link;
+  final bool read;
+  final DateTime date;
+  InboxItem.fromJson(Map<String, dynamic> j)
+      : id = '${j['id']}',
+        type = j['type'] ?? 'info',
+        title = j['title'] ?? '',
+        body = j['body'] ?? '',
+        link = j['link'] ?? '',
+        read = j['read'] == true,
+        date = DateTime.tryParse('${j['date']}')?.toLocal() ?? DateTime.now();
+}
+
+class WalletTxn {
+  final String id, type, title;
+  final int amount, balanceAfter;
+  final DateTime date;
+  WalletTxn.fromJson(Map<String, dynamic> j)
+      : id = '${j['id']}',
+        type = j['type'] ?? 'credit',
+        title = j['title'] ?? '',
+        amount = _i(j['amount']),
+        balanceAfter = _i(j['balanceAfter']),
+        date = DateTime.tryParse('${j['date']}')?.toLocal() ?? DateTime.now();
+  bool get credit => type == 'credit';
+}
+
+class Plan {
+  final String id, title, note;
+  final String? badge;
+  final int price, days;
+  Plan.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        title = j['title'] ?? '',
+        note = j['note'] ?? '',
+        badge = j['badge'],
+        price = _i(j['price']),
+        days = _i(j['days']);
+}
+
+String rupees(int paise) {
+  final r = paise / 100;
+  return r == r.roundToDouble() ? '₹${r.toStringAsFixed(0)}' : '₹${r.toStringAsFixed(2)}';
 }

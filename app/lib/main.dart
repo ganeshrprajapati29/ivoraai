@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'services/app_state.dart';
+import 'services/notifications.dart';
 import 'theme.dart';
 import 'screens/splash_screen.dart';
 import 'screens/welcome_screen.dart';
-import 'screens/onboarding_screen.dart';
+import 'screens/name_screen.dart';
 import 'screens/home_shell.dart';
 
 void main() {
@@ -16,7 +17,11 @@ void main() {
     systemNavigationBarColor: Colors.white,
     systemNavigationBarIconBrightness: Brightness.dark,
   ));
-  runApp(ChangeNotifierProvider(create: (_) => AppState()..boot(), child: const IvoraApp()));
+  final state = AppState();
+  Notifications.instance.onOpen = state.openLink;
+  Notifications.instance.init();
+  state.boot();
+  runApp(ChangeNotifierProvider.value(value: state, child: const IvoraApp()));
 }
 
 class IvoraApp extends StatelessWidget {
@@ -33,7 +38,7 @@ class IvoraApp extends StatelessWidget {
   }
 }
 
-/// Decides which flow to show: splash → login → onboarding → home.
+/// Decides which flow to show: splash → login → name + tutor + video welcome → home.
 class RootGate extends StatelessWidget {
   const RootGate({super.key});
 
@@ -42,7 +47,7 @@ class RootGate extends StatelessWidget {
     final s = context.watch<AppState>();
     if (s.booting) return const SplashScreen();
     if (!s.loggedIn) return const WelcomeScreen();
-    if (!(s.user?.onboarded ?? false)) return const OnboardingScreen();
+    if (!(s.user?.onboarded ?? false)) return const NameScreen();
     return const HomeShell();
   }
 }

@@ -13,23 +13,30 @@ import 'demo_call_screen.dart';
 import 'feedback_screen.dart';
 import 'paywall_screen.dart';
 
-/// Opens a live face-to-face call with the Ivora avatar.
-/// The call itself (Simli face + OpenAI voice) runs in the backend's /call page inside a WebView.
-Future<void> startCall(BuildContext context, Scenario? scenario) => _start(context, scenario?.id ?? 'free_talk', null);
+/// Opens a live face-to-face call with the chosen AI tutor (Simli face + OpenAI voice in the /call page).
+Future<void> startCall(BuildContext context, Scenario? scenario) => _start(context, scenarioId: scenario?.id ?? 'free_talk');
 
-/// A guided video lesson: Ivora teaches the lesson's phrases and grammar face to face.
-Future<void> startLessonCall(BuildContext context, String lessonId) => _start(context, 'lesson', lessonId);
+/// A guided video lesson: the tutor teaches the lesson's phrases and grammar face to face.
+Future<void> startLessonCall(BuildContext context, String lessonId) => _start(context, scenarioId: 'lesson', lessonId: lessonId);
 
-Future<void> _start(BuildContext context, String id, String? lessonId) async {
+/// "Ask me anything": clear any English doubt on a video call.
+Future<void> startHelpCall(BuildContext context) => _start(context, scenarioId: 'help', mode: 'help');
+
+/// The free welcome call right after sign-up, where the tutor sets up the learner's profile.
+Future<void> startWelcomeCall(BuildContext context, String tutorId) =>
+    _start(context, scenarioId: 'onboarding', mode: 'onboarding', tutorId: tutorId, free: true);
+
+Future<void> _start(BuildContext context,
+    {required String scenarioId, String? lessonId, String? mode, String? tutorId, bool free = false}) async {
   final status = await Permission.microphone.request();
   if (!context.mounted) return;
   if (!status.isGranted) {
-    showSnack(context, 'Ivora needs microphone access to hear you.');
+    showSnack(context, 'Your tutor needs microphone access to hear you.');
     if (status.isPermanentlyDenied) openAppSettings();
     return;
   }
   final s = context.read<AppState>();
-  if (s.usage.remainingSeconds < 20) {
+  if (!free && s.usage.remainingSeconds < 20) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const PaywallScreen(limitReached: true)));
     return;
   }
@@ -38,14 +45,17 @@ Future<void> _start(BuildContext context, String id, String? lessonId) async {
   Navigator.push(
     context,
     MaterialPageRoute(
-        builder: (_) => AppConfig.demo ? DemoCallScreen(scenarioId: id) : CallScreen(scenarioId: id, lessonId: lessonId)),
+      builder: (_) => AppConfig.demo
+          ? DemoCallScreen(scenarioId: scenarioId)
+          : CallScreen(scenarioId: scenarioId, lessonId: lessonId, mode: mode, tutorId: tutorId ?? s.user?.tutorId),
+    ),
   );
 }
 
 class CallScreen extends StatefulWidget {
   final String scenarioId;
-  final String? lessonId;
-  const CallScreen({super.key, required this.scenarioId, this.lessonId});
+  final String? lessonId, mode, tutorId;
+  const CallScreen({super.key, required this.scenarioId, this.lessonId, this.mode, this.tutorId});
   @override
   State<CallScreen> createState() => _CallScreenState();
 }
@@ -76,6 +86,22 @@ class _CallScreenState extends State<CallScreen> {
         context.read<AppState>().refreshMe().catchError((_) {});
         nav.pushReplacement(MaterialPageRoute(builder: (_) => FeedbackScreen(callId: '${msg['callId']}')));
         break;
+      case 'profile':
+        {
+          // The tutor saved the learner's profile during the welcome call
+          final u = msg['user'];
+          if (u is Map) context.read<AppState>().applyUserJson(Map<String, dynamic>.from(u));
+        }
+        break;
+      case 'onboarded':
+        {
+          _done = true;
+          final st = context.read<AppState>();
+          st.refreshMe().catchError((_) {});
+          st.refreshUnread();
+          nav.popUntil((r) => r.isFirst);
+        }
+        break;
       case 'limit':
         _done = true;
         nav.pushReplacement(MaterialPageRoute(builder: (_) => const PaywallScreen(limitReached: true)));
@@ -97,7 +123,7 @@ class _CallScreenState extends State<CallScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('End this call?'),
-        content: const Text('You\'ll get your feedback right after.'),
+        content: Text(widget.mode == 'onboarding' ? 'You can finish setting up without video.' : 'You\'ll get your feedback right after.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep talking')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('End call', style: TextStyle(color: IvoraColors.red))),
@@ -116,7 +142,7 @@ class _CallScreenState extends State<CallScreen> {
   @override
   Widget build(BuildContext context) {
     final token = context.read<AppState>().token ?? '';
-    final url = '${AppConfig.apiBaseUrl}/call#token=${Uri.encodeComponent(token)}&scenario=${widget.scenarioId}${widget.lessonId == null ? '' : '&lesson=${widget.lessonId}'}';
+    final url = '${AppConfig.apiBaseUrl}/call#token=${Uri.encodeComponent(token)}&scenario=${widget.scenarioId}${widget.lessonId == null ? '' : '&lesson=${widget.lessonId}'}${widget.mode == null ? '' : '&mode=${widget.mode}'}${widget.tutorId == null ? '' : '&tutor=${widget.tutorId}'}';
 
     return PopScope(
       canPop: false,

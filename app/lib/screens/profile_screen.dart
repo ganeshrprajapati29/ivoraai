@@ -7,6 +7,10 @@ import '../widgets/common.dart';
 import 'paywall_screen.dart';
 import 'certificates_screen.dart';
 import 'placement_screen.dart';
+import 'wallet_screen.dart';
+import 'tutors_screen.dart';
+import '../models.dart';
+import '../services/notifications.dart';
 import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -173,6 +177,8 @@ class ProfileScreen extends StatelessWidget {
           ),
         const SizedBox(height: 18),
         Text('Learning', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
+        _row(context, 'Your tutor', s.tutor.name,
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TutorsScreen()))),
         _row(context, 'English level', _levels[u.level] ?? u.level,
             () => _pick(context, 'Your English level', _levels, u.level, 'level')),
         _row(context, 'Explain mistakes in', u.nativeLanguage, () => _pick(
@@ -195,6 +201,25 @@ class ProfileScreen extends StatelessWidget {
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacementScreen()))),
         const SizedBox(height: 22),
         Text('Account', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
+        _row(context, 'Wallet', rupees(u.wallet),
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()))),
+        _row(context, 'Plan', u.isPremium ? 'Premium ✨' : 'Free',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaywallScreen()))),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Daily reminders', style: t.titleMedium),
+          subtitle: Text('Practice reminders and streak alerts with sound', style: t.bodySmall),
+          value: u.notify,
+          activeColor: IvoraColors.blue,
+          onChanged: (v) async {
+            await s.updateProfile({'notify': v});
+            if (v) {
+              Notifications.instance.enable(s.api);
+            } else {
+              Notifications.instance.disable();
+            }
+          },
+        ),
         _row(context, 'Log out', '', () => s.logout()),
         _row(context, 'Delete account', '', () => _deleteAccount(context), danger: true),
         const SizedBox(height: 30),

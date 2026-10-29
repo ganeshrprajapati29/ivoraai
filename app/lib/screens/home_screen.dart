@@ -9,6 +9,9 @@ import 'paywall_screen.dart';
 import 'placement_screen.dart';
 import '../widgets/voice_widgets.dart';
 import '../services/voice.dart';
+import '../widgets/brand_art.dart';
+import 'notifications_screen.dart';
+import 'tutors_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   final VoidCallback? onOpenLearn;
@@ -28,8 +31,9 @@ class HomeScreen extends StatelessWidget {
     final leftMin = (s.usage.remainingSeconds / 60).floor();
     final forYou = s.scenarios.where((x) => x.level == 'all' || x.level == u.level).toList();
     final more = s.scenarios.where((x) => !forYou.contains(x)).toList();
+    final tutor = s.tutor;
 
-    return SafeArea(
+    return GlowBackground(child: SafeArea(
       child: RefreshIndicator(
         color: IvoraColors.blue,
         onRefresh: () async {
@@ -43,27 +47,45 @@ class HomeScreen extends StatelessWidget {
             _Stat(icon: Icons.local_fire_department_rounded, color: IvoraColors.amber, value: '${u.streak}'),
             const SizedBox(width: 8),
             _Stat(icon: Icons.bolt_rounded, color: IvoraColors.blue, value: '${u.xp}'),
+            const SizedBox(width: 4),
+            IconButton(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+              icon: Badge(
+                isLabelVisible: s.unread > 0,
+                label: Text('${s.unread}'),
+                backgroundColor: IvoraColors.red,
+                child: const Icon(Icons.notifications_none_rounded, color: IvoraColors.ink),
+              ),
+            ),
           ]),
           const SizedBox(height: 26),
 
           // The tutor — the one big moment on this screen
           Center(
-            child: LiveTutor(
-              size: 156,
+            child: GestureDetector(
               onTap: () => IvoraVoice.instance.say(
-                  '${_greeting()}${u.firstName.isEmpty ? '' : ', ${u.firstName}'}! I\'m Ivora. Shall we practise some English today? Tap Call Ivora to talk face to face, or open Learn for today\'s lesson.'),
+                  '${_greeting()}${u.firstName.isEmpty ? '' : ', ${u.firstName}'}! I\'m ${tutor.name}. Shall we practise some English today? You can even talk to me in Hindi — I\'ll teach you how to say it in English.'),
+              child: TutorAvatar(tutorId: tutor.id, size: 156, listenToVoice: true),
             ),
           ),
-          const SizedBox(height: 6),
-          Text('Tap Ivora to hear her', textAlign: TextAlign.center, style: t.bodySmall),
+          const SizedBox(height: 8),
+          Center(
+            child: ActionChip(
+              avatar: const Icon(Icons.swap_horiz_rounded, size: 18, color: IvoraColors.blue),
+              label: Text('${tutor.name} · change tutor'),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TutorsScreen())),
+            ),
+          ),
           const SizedBox(height: 18),
           Text('${_greeting()}${u.firstName.isEmpty ? '' : ', ${u.firstName}'}',
               textAlign: TextAlign.center, style: t.headlineMedium),
           const SizedBox(height: 6),
-          Text('Ivora is ready to talk. What\'s on your mind today?',
+          Text('${tutor.name} is ready to talk. Speak in English — or Hindi if you get stuck.',
               textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: IvoraColors.slate)),
           const SizedBox(height: 22),
-          PrimaryButton(label: 'Call Ivora', icon: Icons.videocam_rounded, onPressed: () => startCall(context, null)),
+          PrimaryButton(label: 'Video call ${tutor.name}', icon: Icons.videocam_rounded, onPressed: () => startCall(context, null)),
+          const SizedBox(height: 10),
+          SecondaryButton(label: '💡 Ask ${tutor.name} any English doubt', onPressed: () => startHelpCall(context)),
           const SizedBox(height: 18),
 
           // Today's minutes
@@ -117,7 +139,7 @@ class HomeScreen extends StatelessWidget {
           ],
         ]),
       ),
-    );
+    ));
   }
 }
 

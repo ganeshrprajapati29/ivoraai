@@ -68,6 +68,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         'dailyGoalMinutes': _minutes,
         'onboarded': true,
       });
+      if (mounted && Navigator.of(context).canPop()) Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (e) {
       if (mounted) showSnack(context, '$e');
     } finally {

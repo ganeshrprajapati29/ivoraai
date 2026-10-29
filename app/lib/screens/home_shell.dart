@@ -4,6 +4,11 @@ import 'home_screen.dart';
 import 'learn_screen.dart';
 import 'progress_screen.dart';
 import 'profile_screen.dart';
+import 'package:provider/provider.dart';
+import '../services/app_state.dart';
+import 'certificates_screen.dart';
+import 'wallet_screen.dart';
+import 'notifications_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -14,8 +19,37 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
+  /// Opens the screen a tapped notification points to.
+  void _handleLink(String link) {
+    final nav = Navigator.of(context);
+    switch (link) {
+      case 'learn':
+        setState(() => _tab = 1);
+      case 'progress':
+        setState(() => _tab = 2);
+      case 'home':
+        setState(() => _tab = 0);
+      case 'certificates':
+        nav.push(MaterialPageRoute(builder: (_) => const CertificatesScreen()));
+      case 'wallet':
+        nav.push(MaterialPageRoute(builder: (_) => const WalletScreen()));
+      case 'notifications':
+        nav.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+      default:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final link = s.pendingLink;
+    if (link != null) {
+      s.pendingLink = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleLink(link);
+      });
+    }
     return Scaffold(
       body: IndexedStack(index: _tab, children: [
         HomeScreen(onOpenLearn: () => setState(() => _tab = 1)),
