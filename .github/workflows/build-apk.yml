@@ -40,7 +40,13 @@ jobs:
 
       - name: Build demo APK
         run: |
-          flutter build apk --release --dart-define=DEMO=true
+          set -o pipefail
+          if ! flutter build apk --release --dart-define=DEMO=true 2>&1 | tee build.log; then
+            # Surface the real error as annotations (readable from the API)
+            grep -nE "error|Error|FAILURE|What went wrong|Exception|e: " build.log | tail -40 | while IFS= read -r l; do echo "::error::$l"; done
+            tail -30 build.log | tr '\n' '|' | sed 's/^/::error title=tail::/'; echo
+            exit 1
+          fi
           mkdir -p ../out
           cp build/app/outputs/flutter-apk/app-release.apk ../out/ivora-ai-demo.apk
 
