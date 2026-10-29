@@ -8,7 +8,7 @@ name: Deploy backend to VPS
 #   APITXT_METHOD (optional, GET/POST), OTP_DEV_MODE (optional, "true" only for testing)
 on:
   push:
-    branches: [ivora-v2]
+    branches: [main]
     paths: ['backend/**', 'deploy/**', '.github/workflows/deploy-vps.yml']
   workflow_dispatch:
 
