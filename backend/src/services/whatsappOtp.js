@@ -1,22 +1,42 @@
 const { config } = require('../config');
 
 /**
- * Sends an OTP over WhatsApp using apitxt.
- * The exact URL/params come from .env (APITXT_SEND_URL etc.) so you can match
- * whatever format your apitxt panel shows without changing code.
+ * Sends the login OTP with apitxt.
+ *
+ * Default (recommended): apitxt's documented OTP API —
+ *   POST https://apitxt.com/api/sendOTP   (form-urlencoded)
+ *   authkey=<APITXT_API_KEY>  mobile=919999999999  otp=123456  channel=whatsapp
+ *   → {"status":"success","message":"OTP Sent Successfully","data":{"request_id":"…"}}
+ * We generate and verify the OTP ourselves; apitxt only delivers it.
+ *
+ * Custom (only if needed): set APITXT_SEND_URL to a URL containing {OTP} and {PHONE}/{MOBILE}
+ * placeholders to call a different apitxt endpoint.
  */
+const DEFAULT_URL = process.env.APITXT_OTP_URL || 'https://apitxt.com/api/sendOTP';
+
 function fill(template, vars) {
   return template.replace(/\{(API_KEY|PHONE|MOBILE|CC|OTP)\}/g, (_, k) => vars[k] ?? '');
 }
-
 function fillUrl(template, vars) {
   const encoded = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, encodeURIComponent(v)]));
   return fill(template, encoded);
 }
 
+/** A custom URL is used only when it actually carries the OTP placeholders. */
+function useCustomUrl() {
+  const u = config.apitxt.sendUrl || '';
+  const where = config.apitxt.method === 'POST' ? `${u} ${config.apitxt.postBody || ''}` : u;
+  return /\{OTP\}/.test(where) && /\{(PHONE|MOBILE)\}/.test(where);
+}
+
+/** Explains what's wrong with the OTP settings, or null when they look usable. */
+function configProblem() {
+  if (!config.apitxt.apiKey) return 'APITXT_API_KEY is empty';
+  return null;
+}
+
 async function sendWhatsappOtp({ phone, countryCode, otp }) {
   const mobile = phone.startsWith(countryCode) ? phone.slice(countryCode.length) : phone;
-  const vars = { API_KEY: config.apitxt.apiKey || '', PHONE: phone, MOBILE: mobile, CC: countryCode, OTP: otp };
 
   if (config.otp.devMode) {
     console.log(`[otp:dev] OTP for +${phone} is ${otp}`);
@@ -29,29 +49,45 @@ async function sendWhatsappOtp({ phone, countryCode, otp }) {
     throw new Error('WhatsApp OTP is not configured on the server');
   }
 
-  const url = fillUrl(config.apitxt.sendUrl, vars);
-  const headers = {};
-  if (config.apitxt.authHeaderName) {
-    headers[config.apitxt.authHeaderName] = fill(config.apitxt.authHeaderValue || '', vars);
-  }
-
-  const init = { method: config.apitxt.method, headers, signal: AbortSignal.timeout(15000) };
-  if (config.apitxt.method === 'POST') {
-    headers['Content-Type'] = 'application/json';
-    init.body = fill(config.apitxt.postBody || '{}', vars);
+  let url;
+  let init;
+  const custom = useCustomUrl();
+  if (custom) {
+    const vars = { API_KEY: config.apitxt.apiKey, PHONE: phone, MOBILE: mobile, CC: countryCode, OTP: otp };
+    url = fillUrl(config.apitxt.sendUrl, vars);
+    const headers = {};
+    if (config.apitxt.authHeaderName) headers[config.apitxt.authHeaderName] = fill(config.apitxt.authHeaderValue || '', vars);
+    init = { method: config.apitxt.method, headers };
+    if (config.apitxt.method === 'POST') {
+      headers['Content-Type'] = 'application/json';
+      init.body = fill(config.apitxt.postBody || '{}', vars);
+    }
+  } else {
+    url = DEFAULT_URL;
+    init = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({
+        authkey: config.apitxt.apiKey,
+        mobile: phone, // 91XXXXXXXXXX
+        otp,
+        channel: config.apitxt.channel || 'whatsapp',
+      }).toString(),
+    };
   }
 
   let res;
   let text = '';
   try {
-    res = await fetch(url, init);
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) });
     text = await res.text();
   } catch (e) {
     console.error('[otp] apitxt unreachable:', e.message);
     throw new Error('Could not send WhatsApp OTP');
   }
+
   const safe = text.slice(0, 300).split(otp).join('******');
-  const host = (() => {
+  const where = (() => {
     try {
       const u = new URL(url);
       return u.host + u.pathname;
@@ -59,31 +95,26 @@ async function sendWhatsappOtp({ phone, countryCode, otp }) {
       return '?';
     }
   })();
-  console.log(`[otp] apitxt ${config.apitxt.method} ${host} → ${res.status} ${safe}`);
+  console.log(`[otp] apitxt ${init.method} ${where} (${custom ? 'custom' : config.apitxt.channel || 'whatsapp'}) → ${res.status} ${safe}`);
 
-  if (!res.ok) throw new Error('Could not send WhatsApp OTP');
-  // Gateways often answer 200 with an error inside the body
-  if (/"?(status|success|type|return)"?\s*[:=]\s*"?(error|fail|failed|false|0|invalid)\b/i.test(text) || /\b(invalid|unauthori[sz]ed|insufficient|not allowed|error)\b/i.test(text) && !/success/i.test(text)) {
+  let body = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    /* not JSON */
+  }
+  const ok = res.ok && (body ? String(body.status).toLowerCase() === 'success' || body.success === true : !/error|invalid|fail/i.test(text));
+  if (!ok) {
+    const reason = {
+      401: 'invalid or expired apitxt API key',
+      403: 'apitxt template/sender not approved',
+      422: 'mobile number format rejected',
+      429: 'apitxt rate limit',
+    }[res.status];
+    console.error(`[otp] apitxt rejected${reason ? ` (${reason})` : ''}: ${safe}`);
     throw new Error('Could not send WhatsApp OTP');
   }
-  return { ok: true };
-}
-
-/** Explains what's wrong with the OTP settings, or returns null when they look usable. */
-function configProblem() {
-  const { sendUrl, method, postBody } = config.apitxt;
-  if (!sendUrl) return 'APITXT_SEND_URL is empty';
-  let u;
-  try {
-    u = new URL(sendUrl.replace(/\{[A-Z_]+\}/g, 'x'));
-  } catch {
-    return `APITXT_SEND_URL is not a valid URL`;
-  }
-  const where = method === 'POST' ? `${sendUrl} ${postBody || ''}` : sendUrl;
-  if (!/\{OTP\}/.test(where)) return 'APITXT_SEND_URL has no {OTP} placeholder — the code would never be sent';
-  if (!/\{(PHONE|MOBILE)\}/.test(where)) return 'APITXT_SEND_URL has no {PHONE} or {MOBILE} placeholder';
-  if (method !== 'POST' && (u.pathname === '/' || u.pathname === '') && !u.search) return 'APITXT_SEND_URL is only the website address, not the API endpoint';
-  return null;
+  return { ok: true, requestId: body?.data?.request_id };
 }
 
 module.exports = { sendWhatsappOtp, configProblem };

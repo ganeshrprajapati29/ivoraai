@@ -29,6 +29,7 @@ const config = {
     sendUrl: process.env.APITXT_SEND_URL,
     apiKey: process.env.APITXT_API_KEY,
     method: (process.env.APITXT_METHOD || 'GET').toUpperCase(),
+    channel: (process.env.APITXT_CHANNEL || 'whatsapp').toLowerCase(),
     postBody: process.env.APITXT_POST_BODY,
     authHeaderName: process.env.APITXT_AUTH_HEADER_NAME,
     authHeaderValue: process.env.APITXT_AUTH_HEADER_VALUE,
@@ -55,7 +56,7 @@ function assertConfig() {
   if (!config.openai.apiKey) missing.push('OPENAI_API_KEY');
   if (!config.simli.apiKey) missing.push('SIMLI_API_KEY');
   if (!config.simli.faceId) missing.push('SIMLI_FACE_ID');
-  if (!config.otp.devMode && !config.apitxt.sendUrl) missing.push('APITXT_SEND_URL');
+  if (!config.otp.devMode && !config.apitxt.apiKey) missing.push('APITXT_API_KEY');
   if (missing.length) {
     console.warn(`[config] Missing env vars: ${missing.join(', ')} — related features will fail until set.`);
   }

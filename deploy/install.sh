@@ -72,6 +72,7 @@ add OPENAI_TRANSCRIBE_MODEL gpt-4o-mini-transcribe
 add OPENAI_FEEDBACK_MODEL gpt-4o-mini
 add SIMLI_API_URL https://api.simli.ai
 add APITXT_METHOD GET
+add APITXT_CHANNEL whatsapp
 add OTP_DEV_MODE false
 add FREE_DAILY_MINUTES 5
 add PREMIUM_DAILY_MINUTES 60
