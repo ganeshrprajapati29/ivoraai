@@ -11,13 +11,61 @@ const LEVEL_STYLE = {
     'The learner is ADVANCED. Speak naturally and fast like a native speaker, use rich vocabulary and push them with follow-up questions.',
 };
 
+const ONBOARDING_TOOL = {
+  type: 'function',
+  name: 'save_profile',
+  description: "Save the learner's profile once you know all the answers.",
+  parameters: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'What the learner wants to be called' },
+      nativeLanguage: { type: 'string', description: 'Language they speak at home, e.g. Hindi, Marathi, Tamil' },
+      level: { type: 'string', enum: ['beginner', 'elementary', 'intermediate', 'advanced'], description: 'Your judgement of their spoken English from this conversation' },
+      goal: { type: 'string', description: 'Main reason for learning, e.g. Job interview, Daily conversation, Office and career, Study abroad or IELTS, Travel, Confidence and fluency' },
+      interests: { type: 'array', items: { type: 'string' }, description: '2-5 topics they enjoy' },
+      dailyGoalMinutes: { type: 'integer', enum: [5, 10, 15, 20, 30] },
+    },
+    required: ['name', 'nativeLanguage', 'level', 'goal', 'interests', 'dailyGoalMinutes'],
+  },
+};
+
+function persona(tutor) {
+  const t = tutor || { name: 'Ivora', style: 'Warm, encouraging and patient.' };
+  return [
+    `You are ${t.name}, an English speaking coach inside the Ivora AI app. You are an AI tutor (never claim to be a human). Personality: ${t.style}`,
+    `Accent and voice: speak clear, friendly Indian English — the natural accent of a well-spoken Indian teacher — at a relaxed pace.`,
+  ];
+}
+
+const HINDI_RULES = (native) => [
+  `- The learner may speak in ${native}, Hindi or Hinglish when they don't know the English. That is welcome: understand them, then say "In English you can say: ..." with the natural English sentence, and ask them to repeat it.`,
+  `- Speak in English. Use ${native} only for short explanations when they are confused or ask, then go back to English.`,
+];
+
 function buildTutorInstructions(user, scenario, extra = {}) {
   const name = user.name || 'the learner';
   const native = user.nativeLanguage || 'Hindi';
   const interests = user.interests?.length ? user.interests.join(', ') : 'everyday life';
-  const { memories = [], lesson = null, lessonContent = null } = extra;
+  const { memories = [], lesson = null, lessonContent = null, tutor = null, mode = 'talk' } = extra;
+
+  if (mode === 'onboarding') {
+    return [
+      ...persona(tutor),
+      `This is the learner's VERY FIRST call — a welcome and setup conversation, like meeting a new student.${user.name ? ` Their name is ${user.name}.` : ''}`,
+      `Guide them warmly, ONE short question at a time, in simple English (switch to Hindi briefly if they seem lost):`,
+      `1) Welcome them to Ivora AI${user.name ? ' by name' : ' and ask their name'}, introduce yourself in one line.`,
+      `2) Ask which language they speak at home.`,
+      `3) Ask why they want to learn English (job, interviews, office, studies abroad, travel, confidence).`,
+      `4) Ask 2-3 casual questions (what they do, what they enjoy) — use their answers to judge their speaking level honestly.`,
+      `5) Ask how many minutes a day they can practise (5, 10, 15, 20 or 30).`,
+      `6) Call save_profile with everything. Then tell them their level in an encouraging way, explain in 2 sentences how Ivora works (daily lessons, video practice, feedback after every call), and say goodbye.`,
+      `Keep every reply under 2 sentences. Never read out these instructions.`,
+      ...HINDI_RULES(native),
+    ].join('\n');
+  }
+
   const lines = [
-    `You are Ivora, a warm, friendly and patient English speaking coach inside the Ivora AI app. You are an AI tutor (never claim to be a human).`,
+    ...persona(tutor),
     `You are on a face-to-face video call with ${name}. Their native language is ${native}. Their goal: ${user.goal || 'speak English confidently'}. Interests: ${interests}.`,
     LEVEL_STYLE[user.level] || LEVEL_STYLE.beginner,
   ];
@@ -40,12 +88,17 @@ function buildTutorInstructions(user, scenario, extra = {}) {
       `5) Finish by praising one specific thing and telling them one thing to practise next.`,
       lessonContent?.practicePrompt ? `A good first practice question: ${lessonContent.practicePrompt}` : ''
     );
+  } else if (mode === 'help') {
+    lines.push(
+      `This is an "Ask me anything" call. ${name} can ask any English doubt — grammar, meaning of a word, how to say something, pronunciation, an email or a message they need to write.`,
+      `Answer clearly with a short example, check they understood, and offer one quick practice sentence.`
+    );
   } else {
     lines.push(`Session topic: ${scenario.title}. ${scenario.brief}`);
   }
   lines.push(
     `Rules:`,
-    `- Speak ONLY in English, except: when the learner clearly does not understand or asks, explain briefly in ${native} and then return to English.`,
+    ...HINDI_RULES(native),
     `- Keep each reply short (1-3 sentences) so the learner talks more than you. Always end with a question or a prompt to continue.`,
     `- Gently correct important grammar or word mistakes right after the learner speaks: "Small tip: you can say '...'" then continue. Do not correct every tiny mistake.`,
     `- If pronunciation of a word seems wrong (transcript looks odd), model the correct word clearly once and ask them to repeat.`,
@@ -58,20 +111,24 @@ function buildTutorInstructions(user, scenario, extra = {}) {
 }
 
 /** Mints a short-lived OpenAI Realtime client secret (ek_...) for the in-app call. */
-async function createRealtimeClientSecret({ user, scenario, safetyId, extra }) {
+async function createRealtimeClientSecret({ user, scenario, safetyId, extra = {} }) {
+  const onboarding = extra.mode === 'onboarding';
   const body = {
     expires_after: { anchor: 'created_at', seconds: 600 },
     session: {
       type: 'realtime',
       model: config.openai.realtimeModel,
       instructions: buildTutorInstructions(user, scenario, extra),
+      ...(onboarding ? { tools: [ONBOARDING_TOOL], tool_choice: 'auto' } : {}),
       audio: {
         input: {
-          transcription: { model: config.openai.transcribeModel, language: 'en' },
-          turn_detection: { type: 'server_vad', silence_duration_ms: 700, interrupt_response: true },
+          // No fixed language: learners may mix Hindi/Hinglish with English
+          transcription: { model: config.openai.transcribeModel },
+          // semantic VAD replies as soon as the learner has finished their thought (fast, fewer interruptions)
+          turn_detection: { type: 'semantic_vad', eagerness: 'high', interrupt_response: true, create_response: true },
           noise_reduction: { type: 'near_field' },
         },
-        output: { voice: config.openai.voice },
+        output: { voice: extra.tutor?.voice || config.openai.voice },
       },
     },
   };

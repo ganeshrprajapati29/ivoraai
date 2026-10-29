@@ -147,6 +147,8 @@ const params = new URLSearchParams(location.hash.slice(1));
 const JWT = params.get('token');
 const SCENARIO = params.get('scenario') || 'free_talk';
 const LESSON = params.get('lesson') || null;
+const MODE = params.get('mode') || null;
+const TUTOR = params.get('tutor') || null;
 const API = location.origin;
 
 const state = { simli: null, pc: null, dc: null, mic: null, callId: null, startedAt: 0, allowed: 0,
@@ -266,6 +268,19 @@ function onRealtimeEvent(ev) {
       if (text.trim().endsWith('?')) scheduleHint(text);
       break;
     }
+    case 'response.function_call_arguments.done':
+      handleFunctionCall(ev.name, ev.call_id, ev.arguments);
+      break;
+    case 'response.output_item.done':
+      if (ev.item?.type === 'function_call') handleFunctionCall(ev.item.name, ev.item.call_id, ev.item.arguments);
+      break;
+    case 'response.done':
+      // After the welcome call's goodbye, close automatically
+      if (state.mode === 'onboarding' && state.profileSaved && !state.closingSoon) {
+        const said = (ev.response?.output || []).some((o) => o.type === 'message');
+        if (said) { state.closingSoon = true; setTimeout(() => endCall('onboarded'), 6000); }
+      }
+      break;
     case 'error':
       console.warn('[realtime error]', ev.error);
       break;
@@ -276,9 +291,18 @@ function onRealtimeEvent(ev) {
 async function start() {
   if (!JWT) return showError('Not signed in', 'Please login again from the app.');
 
+  // Start loading the avatar SDK and the microphone while the server prepares the session (saves seconds)
+  const sdkP = import(SIMLI_CLIENT_URL);
+  const micP = navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+  });
+  micP.catch(() => {});
+
   let session;
   try {
-    session = await api('/api/calls/start', LESSON ? { lessonId: LESSON } : { scenarioId: SCENARIO });
+    const body = { mode: MODE || undefined, tutorId: TUTOR || undefined };
+    if (LESSON) body.lessonId = LESSON; else body.scenarioId = SCENARIO;
+    session = await api('/api/calls/start', body);
   } catch (e) {
     if (e.code === 'LIMIT_REACHED') { toApp({ type: 'limit', message: e.message }); return showError('Daily limit reached', e.message); }
     if (e.status === 401) { toApp({ type: 'auth' }); return showError('Session expired', 'Please login again.'); }
@@ -286,38 +310,39 @@ async function start() {
   }
   state.callId = session.callId;
   state.allowed = session.allowedSeconds;
+  state.mode = session.mode;
   $('tutorName').textContent = session.tutorName || 'Ivora';
   $('topic').textContent = `${session.scenario.emoji} ${session.scenario.title}`;
+  $('ovTitle').textContent = `Connecting to ${session.tutorName || 'Ivora'}…`;
 
   try {
-    // 1) Microphone
-    state.mic = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
+    state.mic = await micP;
+    const { SimliClient, LogLevel } = await sdkP;
 
-    // 2) Avatar face (Simli)
-    const { SimliClient, LogLevel } = await import(SIMLI_CLIENT_URL);
+    // Avatar face (Simli) and brain + voice (OpenAI Realtime) connect at the same time
     state.simli = new SimliClient(session.simli.sessionToken, $('avatar'), $('avatarAudio'), null, LogLevel.ERROR, 'livekit');
     state.simli.on('stop', () => endCall('avatar_stopped'));
     state.simli.on('error', (d) => { console.warn('[simli]', d); if (!state.ending) showError('Avatar disconnected', 'Please try again.'); });
-    await state.simli.start();
-    $('avatar').classList.add('live');
-    $('liveDot').classList.add('on');
+    const simliReady = state.simli.start().then(() => {
+      $('avatar').classList.add('live');
+      $('liveDot').classList.add('on');
+    });
 
-    // 3) Brain + voice (OpenAI Realtime over WebRTC)
     const pc = new RTCPeerConnection();
     state.pc = pc;
+    const pendingTracks = [];
     pc.ontrack = (e) => {
-      // Keep the remote stream alive (Chrome only pipes WebRTC audio to WebAudio when it's attached),
-      // but muted — the learner hears the voice through the avatar instead, in sync with the lips.
+      // Keep the remote stream alive (Chrome only pipes WebRTC audio to WebAudio when attached), but muted —
+      // the learner hears the voice through the avatar, in sync with the lips.
       const sink = new Audio(); sink.muted = true; sink.srcObject = e.streams[0]; sink.play().catch(() => {});
-      state.simli.listenToMediastreamTrack(e.track);
+      pendingTracks.push(e.track);
+      simliReady.then(() => state.simli.listenToMediastreamTrack(e.track));
     };
     pc.addTrack(state.mic.getAudioTracks()[0], state.mic);
     const dc = pc.createDataChannel('oai-events');
     state.dc = dc;
     dc.addEventListener('message', (m) => { try { onRealtimeEvent(JSON.parse(m.data)); } catch {} });
-    dc.addEventListener('open', () => dc.send(JSON.stringify({ type: 'response.create' }))); // Ivora greets first
+    const dcOpen = new Promise((r) => dc.addEventListener('open', r, { once: true }));
 
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
@@ -332,6 +357,8 @@ async function start() {
       if (['failed', 'disconnected'].includes(pc.connectionState) && !state.ending) endCall('network');
     });
 
+    await Promise.all([simliReady, dcOpen]);
+    dc.send(JSON.stringify({ type: 'response.create' })); // the tutor greets first, once the face is on screen
     $('overlay').classList.add('hide');
     startTimer();
     toApp({ type: 'started', callId: state.callId });
@@ -343,6 +370,27 @@ async function start() {
       micDenied ? 'Please allow microphone access for Ivora AI in settings.' : 'Check your internet and try again.');
     toApp({ type: 'error', message: e?.message || 'connect_failed' });
   }
+}
+
+// ---------- Welcome call: the tutor saves the learner's profile ----------
+const handledCalls = new Set();
+async function handleFunctionCall(name, callId, argsJson) {
+  if (!callId || handledCalls.has(callId)) return;
+  handledCalls.add(callId);
+  let output = { ok: false };
+  if (name === 'save_profile') {
+    try {
+      const args = JSON.parse(argsJson || '{}');
+      const r = await api(`/api/calls/${state.callId}/profile`, args);
+      output = { ok: true, level: r.user?.level };
+      state.profileSaved = true;
+      toApp({ type: 'profile', user: r.user });
+    } catch (e) { output = { ok: false, error: e.message }; }
+  }
+  try {
+    state.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: JSON.stringify(output) } }));
+    state.dc.send(JSON.stringify({ type: 'response.create' }));
+  } catch {}
 }
 
 async function cleanup() {
@@ -363,14 +411,14 @@ async function endCall(reason = 'user') {
 
   const ov = $('overlay');
   ov.classList.remove('hide', 'error');
-  $('ovTitle').textContent = 'Great session! 🎉';
-  $('ovText').textContent = 'Ivora is preparing your feedback…';
+  $('ovTitle').textContent = state.mode === 'onboarding' ? 'You\'re all set! 🎉' : 'Great session! 🎉';
+  $('ovText').textContent = state.mode === 'onboarding' ? 'Taking you to your lessons…' : 'Preparing your feedback…';
 
   if (!state.callId) return toApp({ type: 'closed' });
   try {
     await api(`/api/calls/${state.callId}/end`, { transcript: state.transcript, durationSeconds });
   } catch (e) { console.warn('end failed', e); }
-  toApp({ type: 'ended', callId: state.callId, reason });
+  toApp({ type: state.mode === 'onboarding' ? 'onboarded' : 'ended', callId: state.callId, reason });
 }
 
 // ---------- Controls ----------

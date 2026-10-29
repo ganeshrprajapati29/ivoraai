@@ -41,6 +41,8 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           SIMLI_API_KEY: ${{ secrets.SIMLI_API_KEY }}
           SIMLI_FACE_ID: ${{ secrets.SIMLI_FACE_ID }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
         run: node scripts/e2e.js
 
   deploy:
@@ -95,6 +97,11 @@ jobs:
             echo "OTP_DEV_MODE=${OTP_DEV_MODE:-false}"
             [ -n "$APITXT_WA_TEMPLATE_NAME" ] && echo "APITXT_WA_TEMPLATE_NAME=${APITXT_WA_TEMPLATE_NAME}"
             [ -n "$APITXT_PROJECT_REF_ID" ] && echo "APITXT_PROJECT_REF_ID=${APITXT_PROJECT_REF_ID}"
+            for t in MEERA ARJUN KABIR; do v="SIMLI_FACE_ID_$t"; [ -n "${!v}" ] && echo "$v=${!v}"; done
+            [ -n "$RAZORPAY_KEY_ID" ] && echo "RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}"
+            [ -n "$RAZORPAY_KEY_SECRET" ] && echo "RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}"
+            [ -n "$RAZORPAY_WEBHOOK_SECRET" ] && echo "RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}"
+            [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && echo "FIREBASE_SERVICE_ACCOUNT_B64=$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 -w0)"
             true
           } > backend/.env
         env:
@@ -108,6 +115,13 @@ jobs:
           OTP_DEV_MODE: ${{ secrets.OTP_DEV_MODE }}
           APITXT_WA_TEMPLATE_NAME: ${{ secrets.APITXT_WA_TEMPLATE_NAME }}
           APITXT_PROJECT_REF_ID: ${{ secrets.APITXT_PROJECT_REF_ID }}
+          SIMLI_FACE_ID_MEERA: ${{ secrets.SIMLI_FACE_ID_MEERA }}
+          SIMLI_FACE_ID_ARJUN: ${{ secrets.SIMLI_FACE_ID_ARJUN }}
+          SIMLI_FACE_ID_KABIR: ${{ secrets.SIMLI_FACE_ID_KABIR }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
       - name: Upload code to VPS
         env:

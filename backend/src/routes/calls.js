@@ -9,6 +9,8 @@ const { createRealtimeClientSecret, analyseTranscript, suggestReplies } = requir
 const { lessonIndex } = require('../services/curriculum');
 const { getLessonContent } = require('../services/lessonContent');
 const cache = require('../cache');
+const { getTutor, publicRoster } = require('../services/tutors');
+const { notify } = require('../services/notify');
 const { createSimliSessionToken } = require('../services/simli');
 const { todayUsage } = require('./user');
 
@@ -27,8 +29,10 @@ router.post(
   '/calls/start',
   asyncH(async (req, res) => {
     const user = req.user;
+    const mode = ['onboarding', 'help', 'lesson', 'talk'].includes(req.body?.mode) ? req.body.mode : req.body?.lessonId ? 'lesson' : 'talk';
+    const onboarding = mode === 'onboarding';
     const usage = todayUsage(user);
-    if (usage.remainingSeconds < 20) {
+    if (!onboarding && usage.remainingSeconds < 20) {
       return res.status(402).json({
         error: user.isPremium()
           ? 'You have reached today\'s practice limit. Come back tomorrow!'
@@ -40,9 +44,16 @@ router.post(
     // Close any call that was left open (app killed etc.)
     await CallSession.updateMany({ user: user._id, status: 'active' }, { status: 'ended', endedAt: new Date() });
 
-    const lesson = lessonIndex[req.body?.lessonId] || null;
-    const scenario = getScenario(req.body?.scenarioId);
-    const allowedSeconds = Math.min(usage.remainingSeconds, config.plans.maxCallSeconds);
+    const lesson = mode === 'lesson' ? lessonIndex[req.body?.lessonId] || null : null;
+    const scenario =
+      mode === 'help'
+        ? { id: 'help', title: 'Ask me anything', emoji: '💡', brief: '' }
+        : onboarding
+          ? { id: 'onboarding', title: 'Welcome call', emoji: '👋', brief: '' }
+          : getScenario(req.body?.scenarioId);
+    const tutor = getTutor(req.body?.tutorId || user.tutorId);
+    // The welcome call is free and doesn't use daily minutes
+    const allowedSeconds = onboarding ? 420 : Math.min(usage.remainingSeconds, config.plans.maxCallSeconds);
     const safetyId = crypto.createHash('sha256').update(String(user._id)).digest('hex');
 
     // Memory: what the learner shared in recent calls
@@ -62,14 +73,16 @@ router.post(
     }
 
     const [simliToken, openai] = await Promise.all([
-      createSimliSessionToken({ maxSessionLength: allowedSeconds + 15 }),
-      createRealtimeClientSecret({ user, scenario, safetyId, extra: { memories, lesson, lessonContent } }),
+      createSimliSessionToken({ maxSessionLength: allowedSeconds + 15, faceId: tutor.faceId }),
+      createRealtimeClientSecret({ user, scenario, safetyId, extra: { memories, lesson, lessonContent, tutor, mode } }),
     ]);
 
     const call = await CallSession.create({
       user: user._id,
       scenarioId: lesson ? 'lesson' : scenario.id,
       lessonId: lesson?.id,
+      mode,
+      tutorId: tutor.id,
       allowedSeconds,
     });
 
@@ -82,7 +95,9 @@ router.post(
       lessonId: lesson?.id || null,
       simli: { sessionToken: simliToken },
       openai: { clientSecret: openai.value, model: openai.model },
-      tutorName: 'Ivora',
+      mode,
+      tutor: { id: tutor.id, name: tutor.name },
+      tutorName: tutor.name,
     });
   })
 );
@@ -111,6 +126,11 @@ router.post(
     call.durationSeconds = duration;
     call.status = 'ended';
     call.endedAt = new Date();
+
+    if (call.mode === 'onboarding') {
+      await call.save();
+      return res.json({ call: serialise(call), user: req.user.toPublic(), onboarding: true });
+    }
 
     const lessonMeta = call.lessonId ? lessonIndex[call.lessonId] : null;
     const scenario = lessonMeta
@@ -148,6 +168,37 @@ router.post(
     res.json({ call: serialise(call), user: user.toPublic() });
   })
 );
+
+// POST /api/calls/:id/profile — the tutor's save_profile tool result during the welcome call
+const LEVELS = ['beginner', 'elementary', 'intermediate', 'advanced'];
+router.post(
+  '/calls/:id/profile',
+  asyncH(async (req, res) => {
+    const call = await CallSession.findOne({ _id: req.params.id, user: req.user._id, mode: 'onboarding' });
+    if (!call) return res.status(404).json({ error: 'Call not found' });
+    const b = req.body || {};
+    const u = req.user;
+    if (typeof b.name === 'string' && b.name.trim().length >= 2) u.name = b.name.trim().slice(0, 60);
+    if (typeof b.nativeLanguage === 'string' && b.nativeLanguage.trim()) u.nativeLanguage = b.nativeLanguage.trim().slice(0, 30);
+    if (LEVELS.includes(b.level)) u.level = b.level;
+    if (typeof b.goal === 'string' && b.goal.trim()) u.goal = b.goal.trim().slice(0, 80);
+    if (Array.isArray(b.interests)) u.interests = b.interests.map(String).slice(0, 8);
+    if ([5, 10, 15, 20, 30].includes(Number(b.dailyGoalMinutes))) u.dailyGoalMinutes = Number(b.dailyGoalMinutes);
+    u.onboarded = true;
+    u.placementDone = true; // the tutor assessed their level in conversation
+    await u.save();
+    notify(u, {
+      type: 'lesson',
+      title: `Welcome to Ivora, ${u.name || 'friend'}! 🎉`,
+      body: `Your level: ${u.level}. Your first lesson is ready.`,
+      link: 'learn',
+    }).catch(() => {});
+    res.json({ ok: true, user: u.toPublic() });
+  })
+);
+
+// GET /api/tutors
+router.get('/tutors', (req, res) => res.json({ tutors: publicRoster() }));
 
 // POST /api/calls/:id/hint { tutorLine } — "Try saying…" suggestions while the learner is stuck
 router.post(

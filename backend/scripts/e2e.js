@@ -183,6 +183,66 @@ const assert = (c, m) => {
     const r = await call('GET', '/api/progress');
     assert(r.history.length === 1, 'history missing');
   });
+  await step('tutors roster', async () => {
+    const r = await call('GET', '/api/tutors');
+    assert(r.tutors.length === 4, 'tutors missing');
+    return r.tutors.map((t) => t.name).join(', ');
+  });
+  let welcomeId;
+  await step('welcome call token (onboarding mode, Meera)', async () => {
+    const r = await call('POST', '/api/calls/start', { mode: 'onboarding', tutorId: 'meera' });
+    assert(r.mode === 'onboarding' && r.tutor.name === 'Meera' && r.openai.clientSecret, 'onboarding start failed');
+    welcomeId = r.callId;
+  });
+  await step('welcome call saves profile', async () => {
+    const r = await call('POST', `/api/calls/${welcomeId}/profile`, {
+      name: 'Ravi', nativeLanguage: 'Hindi', level: 'elementary', goal: 'Job interview', interests: ['Cricket'], dailyGoalMinutes: 15,
+    });
+    assert(r.user.name === 'Ravi' && r.user.level === 'elementary' && r.user.onboarded, 'profile not saved');
+    await call('POST', `/api/calls/${welcomeId}/end`, { durationSeconds: 60, transcript: [] });
+  });
+  await step('help call token (Arjun)', async () => {
+    const r = await call('POST', '/api/calls/start', { mode: 'help', tutorId: 'arjun' });
+    assert(r.tutor.name === 'Arjun', 'help start failed');
+    await call('POST', `/api/calls/${r.callId}/end`, { durationSeconds: 30, transcript: [] });
+  });
+  await step('notifications inbox', async () => {
+    const r = await call('GET', '/api/notifications');
+    assert(r.items.length >= 2, `only ${r.items.length} notifications`);
+    await call('POST', '/api/notifications/read');
+    return r.items.map((n) => n.title).join(' / ');
+  });
+  await step('wallet + plans', async () => {
+    const w = await call('GET', '/api/wallet');
+    const p = await call('GET', '/api/billing/plans');
+    assert(w.balance === 0 && p.plans.length === 3, 'wallet/plans wrong');
+    return `payments ${p.enabled ? 'enabled (' + (p.testMode ? 'test' : 'LIVE') + ')' : 'not configured'}`;
+  });
+  await step('Razorpay order + verify → wallet credit → buy Premium from wallet', async () => {
+    const p = await call('GET', '/api/billing/plans');
+    if (!p.enabled) return 'skipped (no Razorpay keys)';
+    const o = await call('POST', '/api/billing/order', { purpose: 'wallet', amount: 500 });
+    assert(o.orderId.startsWith('order_'), 'no order');
+    const paymentId = 'pay_e2eTest' + Date.now();
+    const signature = require('crypto').createHmac('sha256', process.env.RAZORPAY_KEY_SECRET).update(`${o.orderId}|${paymentId}`).digest('hex');
+    try {
+      await call('POST', '/api/billing/verify', { orderId: o.orderId, paymentId, signature: 'bad' });
+      throw new Error('bad signature accepted');
+    } catch (e) {
+      if (e.message === 'bad signature accepted') throw e;
+    }
+    const o2 = await call('POST', '/api/billing/order', { purpose: 'wallet', amount: 500 });
+    const sig2 = require('crypto').createHmac('sha256', process.env.RAZORPAY_KEY_SECRET).update(`${o2.orderId}|${paymentId}`).digest('hex');
+    const v = await call('POST', '/api/billing/verify', { orderId: o2.orderId, paymentId, signature: sig2 });
+    assert(v.wallet === 50000, `wallet ${v.wallet}`);
+    const again = await call('POST', '/api/billing/verify', { orderId: o2.orderId, paymentId, signature: sig2 });
+    assert(again.wallet === 50000, 'double credit!');
+    const buy = await call('POST', '/api/billing/plan-from-wallet', { planId: 'monthly' });
+    assert(buy.user.plan === 'premium' && buy.wallet === 100, 'plan purchase failed');
+    const w = await call('GET', '/api/wallet');
+    return `order ${o.orderId.slice(0, 12)}…, wallet txns=${w.transactions.length}`;
+  });
+
   await step('delete account', async () => {
     await call('DELETE', '/api/me');
   });

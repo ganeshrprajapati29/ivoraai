@@ -1,12 +1,12 @@
 const { config } = require('../config');
 
 /** Creates a Simli Compose session token (POST /compose/token). The API key never leaves the server. */
-async function createSimliSessionToken({ maxSessionLength }) {
+async function createSimliSessionToken({ maxSessionLength, faceId }) {
   const res = await fetch(`${config.simli.apiUrl}/compose/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-simli-api-key': config.simli.apiKey },
     body: JSON.stringify({
-      faceId: config.simli.faceId,
+      faceId: faceId || config.simli.faceId,
       handleSilence: true,
       maxSessionLength: Math.max(30, Math.round(maxSessionLength)),
       maxIdleTime: 120,

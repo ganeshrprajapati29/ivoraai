@@ -6,6 +6,7 @@ const User = require('../models/User');
 const CallSession = require('../models/CallSession');
 const { lessonIndex } = require('../services/curriculum');
 const { LessonProgress, Certificate } = require('../models/Learning');
+const { Notification } = require('../services/notify');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -40,8 +41,43 @@ router.patch(
     if (Array.isArray(b.interests)) u.interests = b.interests.map(String).slice(0, 10);
     if ([5, 10, 15, 20, 30].includes(Number(b.dailyGoalMinutes))) u.dailyGoalMinutes = Number(b.dailyGoalMinutes);
     if (b.onboarded === true) u.onboarded = true;
+    if (['ivora', 'meera', 'arjun', 'kabir'].includes(b.tutorId)) u.tutorId = b.tutorId;
+    if (typeof b.notify === 'boolean') u.notify = b.notify;
     await u.save();
     res.json({ user: u.toPublic(), usage: todayUsage(u) });
+  })
+);
+
+// POST /api/me/fcm { token } — register this phone for push notifications
+router.post(
+  '/me/fcm',
+  asyncH(async (req, res) => {
+    const token = String(req.body?.token || '').trim();
+    if (token.length < 20) return res.status(400).json({ error: 'Invalid token' });
+    await User.updateOne({ _id: req.user._id }, { $addToSet: { fcmTokens: token } });
+    await User.updateOne({ _id: req.user._id }, { $push: { fcmTokens: { $each: [], $slice: -5 } } });
+    res.json({ ok: true });
+  })
+);
+
+// GET /api/notifications — in-app inbox
+router.get(
+  '/notifications',
+  asyncH(async (req, res) => {
+    const items = await Notification.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(50).lean();
+    res.json({
+      unread: items.filter((n) => !n.read).length,
+      items: items.map((n) => ({ id: n._id, type: n.type, title: n.title, body: n.body, link: n.link || '', read: n.read, date: n.createdAt })),
+    });
+  })
+);
+
+// POST /api/notifications/read — mark all read
+router.post(
+  '/notifications/read',
+  asyncH(async (req, res) => {
+    await Notification.updateMany({ user: req.user._id, read: false }, { read: true });
+    res.json({ ok: true });
   })
 );
 
@@ -52,6 +88,7 @@ router.delete(
     await CallSession.deleteMany({ user: req.user._id });
     await LessonProgress.deleteMany({ user: req.user._id });
     await Certificate.deleteMany({ user: req.user._id });
+    await Notification.deleteMany({ user: req.user._id });
     await User.deleteOne({ _id: req.user._id });
     res.json({ ok: true });
   })

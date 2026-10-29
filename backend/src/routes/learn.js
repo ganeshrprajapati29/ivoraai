@@ -6,6 +6,7 @@ const { levels, lessonIndex, unitIndex, order, firstLessonOfLevel } = require('.
 const { getLessonContent } = require('../services/lessonContent');
 const placement = require('../services/placement');
 const { LessonProgress, Certificate } = require('../models/Learning');
+const { notify } = require('../services/notify');
 
 const router = express.Router();
 router.use('/learn', requireAuth);
@@ -147,6 +148,14 @@ router.post(
       }
     }
     await user.save();
+    if (certificate) {
+      notify(user, {
+        type: 'certificate',
+        title: 'You earned a certificate! 🏆',
+        body: `Unit "${certificate.title}" complete. Share it with friends!`,
+        link: 'certificates',
+      }).catch(() => {});
+    }
 
     res.json({
       score,

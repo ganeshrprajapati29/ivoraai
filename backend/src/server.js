@@ -9,6 +9,7 @@ const { router: userRoutes } = require('./routes/user');
 const callRoutes = require('./routes/calls');
 const learnRoutes = require('./routes/learn');
 const mediaRoutes = require('./routes/media');
+const { router: billingRoutes } = require('./routes/billing');
 const cache = require('./cache');
 const { UPLOAD_DIR } = require('./storage');
 
@@ -18,10 +19,11 @@ const app = express();
 app.set('trust proxy', 1); // behind nginx / load balancer
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(cors());
+app.use('/api/billing/webhook', express.raw({ type: '*/*', limit: '1mb' })); // Razorpay needs the raw body
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', (req, res) =>
-  res.json({ ok: true, name: 'ivora-ai', otp: config.otp.devMode ? 'dev-mode' : require('./services/whatsappOtp').configProblem() || 'ok', redis: cache.status(), db: require('mongoose').connection.readyState === 1, time: new Date().toISOString() })
+  res.json({ ok: true, name: 'ivora-ai', push: require('./services/notify').pushEnabled(), payments: !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET), otp: config.otp.devMode ? 'dev-mode' : require('./services/whatsappOtp').configProblem() || 'ok', redis: cache.status(), db: require('mongoose').connection.readyState === 1, time: new Date().toISOString() })
 );
 
 // The live avatar call page that the app opens in a WebView
@@ -34,6 +36,7 @@ app.use('/media', express.static(UPLOAD_DIR, { maxAge: '30d', fallthrough: false
 app.use(mediaRoutes); // /api/voice/*, /api/me/photo, /certificates/:code
 
 app.use('/api/auth', authRoutes);
+app.use('/api', billingRoutes);
 app.use('/api', learnRoutes);
 app.use('/api', callRoutes); // has the public /api/scenarios, so it goes before the auth-only user routes
 app.use('/api', userRoutes);
@@ -47,7 +50,10 @@ app.use((err, req, res, next) => {
 
 if (require.main === module) {
   connectDb()
-    .then(() => app.listen(config.port, () => console.log(`[server] Ivora AI backend on :${config.port}`)))
+    .then(() => {
+      require('./services/notify').startScheduler();
+      app.listen(config.port, () => console.log(`[server] Ivora AI backend on :${config.port}`));
+    })
     .catch((e) => {
       console.error('[db] connection failed', e.message);
       process.exit(1);
