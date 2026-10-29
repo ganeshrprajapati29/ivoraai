@@ -83,20 +83,70 @@ if ! command -v docker >/dev/null; then
   curl -fsSL https://get.docker.com | sh
 fi
 
-# Ports 80/443 must be free for automatic HTTPS
-for p in 80 443; do
-  if ss -ltnp 2>/dev/null | grep -q ":$p " && ! ss -ltnp | grep ":$p " | grep -q docker; then
-    echo "::warning:: Port $p is already used by another program on this server:"
-    ss -ltnp | grep ":$p " || true
-    echo "Stop it (e.g. 'systemctl stop nginx apache2') or ask for the nginx setup instead."
-    exit 2
-  fi
-done
+LOCAL_PORT=4777
+echo "DOMAIN=$DOMAIN" > "$DEPLOY_DIR/.env"
+echo "IVORA_LOCAL_PORT=$LOCAL_PORT" >> "$DEPLOY_DIR/.env"
+COMPOSE="docker compose -f $DEPLOY_DIR/docker-compose.yml --env-file $DEPLOY_DIR/.env -p ivora"
+
+# Who owns port 80? (ignore our own Caddy container)
+OWNER=$(ss -ltnpH 'sport = :80' 2>/dev/null | grep -v docker-proxy | grep -oE 'users:\(\("[^"]+' | head -1 | sed 's/users:(("//' || true)
+if [ -n "$OWNER" ]; then MODE=nginx; else MODE=caddy; fi
+echo "Port 80 owner: ${OWNER:-none} → mode: $MODE"
 
 if command -v ufw >/dev/null && ufw status | grep -q active; then ufw allow 80 >/dev/null; ufw allow 443 >/dev/null; fi
 
-echo "DOMAIN=$DOMAIN" > "$DEPLOY_DIR/.env"
-docker compose -f "$DEPLOY_DIR/docker-compose.yml" --env-file "$DEPLOY_DIR/.env" -p ivora up -d --build --remove-orphans
+if [ "$MODE" = caddy ]; then
+  $COMPOSE --profile caddy up -d --build --remove-orphans
+else
+  if [ "$OWNER" != "nginx" ]; then
+    echo "::error::Port 80 is used by '$OWNER' (not nginx). Ivora can sit behind nginx automatically; for '$OWNER' it needs a manual proxy rule."
+    exit 2
+  fi
+  $COMPOSE up -d --build --remove-orphans
+  # Make sure our Caddy isn't left running from an earlier attempt
+  $COMPOSE --profile caddy rm -sf caddy >/dev/null 2>&1 || true
+
+  CONF_DIR=/etc/nginx/conf.d
+  CONF="$CONF_DIR/ivora.conf"
+  BACKUP=""
+  [ -f "$CONF" ] && BACKUP=$(mktemp) && cp "$CONF" "$BACKUP"
+  write_http_conf() {
+    cat > "$CONF" <<NGINX
+# Ivora AI — added by deploy/install.sh. Only answers for $DOMAIN.
+server {
+    listen 80;
+    server_name $DOMAIN;
+    client_max_body_size 50m;
+    location / {
+        proxy_pass http://127.0.0.1:$LOCAL_PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 300s;
+    }
+}
+NGINX
+  }
+  # Keep an existing certbot-managed file (it already has SSL); only (re)write it the first time
+  if [ -z "$BACKUP" ] || ! grep -q "ssl_certificate" "$CONF"; then write_http_conf; fi
+  if ! nginx -t 2>/tmp/ivora-nginx-test; then
+    cat /tmp/ivora-nginx-test
+    if [ -n "$BACKUP" ]; then cp "$BACKUP" "$CONF"; else rm -f "$CONF"; fi
+    echo "::error::nginx config test failed — your existing sites were left untouched."
+    exit 2
+  fi
+  systemctl reload nginx
+
+  if ! grep -q "ssl_certificate" "$CONF"; then
+    echo "Getting HTTPS certificate for $DOMAIN…"
+    command -v certbot >/dev/null || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot python3-certbot-nginx; }
+    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect \
+      || echo "::warning::certbot failed — check that $DOMAIN points to this server and port 80 is open."
+  fi
+fi
 
 echo "Waiting for HTTPS…"
 for i in $(seq 1 36); do
@@ -107,6 +157,8 @@ for i in $(seq 1 36); do
   fi
   sleep 5
 done
-echo "Backend started, but https://$DOMAIN isn't answering yet. Logs:"
-docker compose -p ivora logs --tail 60
+echo "::error::Backend started, but https://$DOMAIN isn't answering yet."
+$COMPOSE ps
+$COMPOSE logs --tail 40 backend | sed 's/^/::warning::/'
+curl -sS "http://127.0.0.1:$LOCAL_PORT/health" || true
 exit 3
