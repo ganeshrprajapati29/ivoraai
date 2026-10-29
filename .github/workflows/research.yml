@@ -1,0 +1,62 @@
+name: Research apitxt docs
+
+# Manual helper: opens apitxt.com in a real browser, saves the readable text of its API/docs pages
+# and any API URLs found in its scripts to the "research" branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Crawl
+        run: |
+          mkdir -p r && cd r
+          npm init -y >/dev/null && npm i playwright@1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cat > crawl.mjs <<'EOF'
+          import { chromium } from 'playwright';
+          import fs from 'fs';
+          const start = ['https://apitxt.com/', 'https://apitxt.com/otp-api-developer', 'https://apitxt.com/whatsapp_business_api', 'https://apitxt.com/otp-sms-api', 'https://apitxt.com/otp-sms-api-php'];
+          const seen = new Set(); const queue = [...start]; const out = []; const apiHits = new Set();
+          const b = await chromium.launch(); const ctx = await b.newContext();
+          ctx.on('request', (r) => { const u = r.url(); if (/api|otp|whatsapp|send/i.test(u) && !/\.(png|jpg|svg|woff2?|css)(\?|$)/.test(u)) apiHits.add(`${r.method()} ${u}`); });
+          const page = await ctx.newPage();
+          while (queue.length && seen.size < 45) {
+            const u = queue.shift(); if (seen.has(u)) continue; seen.add(u);
+            try {
+              await page.goto(u, { waitUntil: 'networkidle', timeout: 45000 });
+              await page.waitForTimeout(1500);
+              const text = await page.evaluate(() => document.body.innerText);
+              const code = await page.evaluate(() => [...document.querySelectorAll('pre, code')].map((e) => e.innerText).join('\n---\n'));
+              out.push(`\n\n######## ${u}\n${text}\n\n#### CODE BLOCKS\n${code}`);
+              const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.href));
+              for (const l of links) if (/^https:\/\/(www\.)?apitxt\.(com|in)\//.test(l) && /api|doc|developer|otp|whatsapp|integration|reference|guide/i.test(l) && !seen.has(l)) queue.push(l.split('#')[0]);
+            } catch (e) { out.push(`\n\n######## ${u}\nERROR ${e.message}`); }
+          }
+          // Scan JS bundles for API endpoints
+          const scripts = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean));
+          const ep = new Set();
+          for (const s of scripts) {
+            try { const js = await (await fetch(s)).text(); for (const m of js.matchAll(/https?:\/\/[a-z0-9.-]*apitxt[a-z0-9.-]*\/[A-Za-z0-9_\/.\-?=&{}]+/g)) ep.add(m[0]); for (const m of js.matchAll(/["'`](\/api\/[A-Za-z0-9_\/.\-]+)["'`]/g)) ep.add(m[1]); } catch {}
+          }
+          fs.writeFileSync('docs.txt', out.join(''));
+          fs.writeFileSync('endpoints.txt', [...ep].sort().join('\n') + '\n\n## network\n' + [...apiHits].sort().join('\n'));
+          fs.writeFileSync('pages.txt', [...seen].join('\n'));
+          await b.close();
+          EOF
+          node crawl.mjs
+          wc -c docs.txt endpoints.txt pages.txt
+      - name: Save to research branch
+        run: |
+          cd r
+          git init -q && git checkout -q -b research
+          git add docs.txt endpoints.txt pages.txt
+          git -c user.name=ivora-ci -c user.email=ci@ivora.ai commit -q -m "apitxt docs snapshot"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" research
