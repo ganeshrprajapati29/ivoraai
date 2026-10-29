@@ -15,7 +15,36 @@ on:
 concurrency: deploy-vps
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: End-to-end API test (real OpenAI + Simli keys)
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/ivora_e2e
+          REDIS_URL: redis://127.0.0.1:6379
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SIMLI_API_KEY: ${{ secrets.SIMLI_API_KEY }}
+          SIMLI_FACE_ID: ${{ secrets.SIMLI_FACE_ID }}
+        run: node scripts/e2e.js
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

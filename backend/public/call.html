@@ -59,6 +59,10 @@
   .cap.user .lbl { color: rgba(255,255,255,.8); }
   .cap .lbl { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
   .captions.hidden { display: none; }
+  .hints { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 118px); display: none; flex-direction: column; gap: 6px; align-items: flex-start; z-index: 2; }
+  .hints.show { display: flex; }
+  .hints .ttl { font-size: 12px; color: var(--muted); margin-left: 4px; }
+  .hint { font: 500 14.5px 'Lexend', sans-serif; color: var(--navy); background: #fff; border: 1.5px solid #5b6bff; border-radius: 16px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(91,107,255,.15); text-align: left; }
   @keyframes rise { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 
   .controls { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 28px);
@@ -111,6 +115,7 @@
   <div class="speaking-ring" id="listening">Listening…</div>
 
   <div class="captions" id="captions"></div>
+  <div class="hints" id="hints"><span class="ttl">Stuck? Try saying</span></div>
 
   <div class="controls">
     <button class="btn" id="micBtn" aria-label="Mute microphone">
@@ -141,6 +146,7 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.hash.slice(1));
 const JWT = params.get('token');
 const SCENARIO = params.get('scenario') || 'free_talk';
+const LESSON = params.get('lesson') || null;
 const API = location.origin;
 
 const state = { simli: null, pc: null, dc: null, mic: null, callId: null, startedAt: 0, allowed: 0,
@@ -200,12 +206,40 @@ function startTimer() {
   }, 1000);
 }
 
+// ---------- "Try saying" hints when the learner is quiet ----------
+let hintTimer = null;
+function clearHints() {
+  clearTimeout(hintTimer);
+  const h = $('hints');
+  h.classList.remove('show');
+  h.querySelectorAll('.hint').forEach((x) => x.remove());
+}
+function scheduleHint(tutorLine) {
+  clearHints();
+  if (!state.callId || !tutorLine) return;
+  hintTimer = setTimeout(async () => {
+    try {
+      const r = await api(`/api/calls/${state.callId}/hint`, { tutorLine });
+      if (!r.hints?.length || state.ending) return;
+      const h = $('hints');
+      r.hints.forEach((t) => {
+        const b = document.createElement('div');
+        b.className = 'hint';
+        b.textContent = t;
+        h.appendChild(b);
+      });
+      h.classList.add('show');
+    } catch {}
+  }, 7000);
+}
+
 // ---------- OpenAI Realtime events ----------
 function onRealtimeEvent(ev) {
   switch (ev.type) {
     case 'input_audio_buffer.speech_started':
       // Learner started talking: stop the avatar immediately (barge-in)
       try { state.simli?.ClearBuffer(); } catch {}
+      clearHints();
       $('listening').classList.add('show');
       break;
     case 'input_audio_buffer.speech_stopped':
@@ -229,6 +263,7 @@ function onRealtimeEvent(ev) {
       if (text) state.transcript.push({ role: 'tutor', text });
       if (state.liveTutorEl) state.liveTutorEl.querySelector('.t').textContent = text;
       state.liveTutorEl = null; state.liveTutorText = '';
+      if (text.trim().endsWith('?')) scheduleHint(text);
       break;
     }
     case 'error':
@@ -243,7 +278,7 @@ async function start() {
 
   let session;
   try {
-    session = await api('/api/calls/start', { scenarioId: SCENARIO });
+    session = await api('/api/calls/start', LESSON ? { lessonId: LESSON } : { scenarioId: SCENARIO });
   } catch (e) {
     if (e.code === 'LIMIT_REACHED') { toApp({ type: 'limit', message: e.message }); return showError('Daily limit reached', e.message); }
     if (e.status === 401) { toApp({ type: 'auth' }); return showError('Session expired', 'Please login again.'); }
@@ -312,6 +347,7 @@ async function start() {
 
 async function cleanup() {
   clearInterval(state.tick);
+  clearHints();
   try { state.dc?.close(); } catch {}
   try { state.pc?.close(); } catch {}
   try { state.mic?.getTracks().forEach((t) => t.stop()); } catch {}

@@ -7,6 +7,10 @@ const { connectDb } = require('./db');
 const authRoutes = require('./routes/auth');
 const { router: userRoutes } = require('./routes/user');
 const callRoutes = require('./routes/calls');
+const learnRoutes = require('./routes/learn');
+const mediaRoutes = require('./routes/media');
+const cache = require('./cache');
+const { UPLOAD_DIR } = require('./storage');
 
 assertConfig();
 
@@ -16,7 +20,9 @@ app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false 
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
-app.get('/health', (req, res) => res.json({ ok: true, name: 'ivora-ai', time: new Date().toISOString() }));
+app.get('/health', (req, res) =>
+  res.json({ ok: true, name: 'ivora-ai', redis: cache.status(), db: require('mongoose').connection.readyState === 1, time: new Date().toISOString() })
+);
 
 // The live avatar call page that the app opens in a WebView
 app.get('/call', (req, res) => {
@@ -24,8 +30,11 @@ app.get('/call', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'call.html'));
 });
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+app.use('/media', express.static(UPLOAD_DIR, { maxAge: '30d', fallthrough: false }));
+app.use(mediaRoutes); // /api/voice/*, /api/me/photo, /certificates/:code
 
 app.use('/api/auth', authRoutes);
+app.use('/api', learnRoutes);
 app.use('/api', callRoutes); // has the public /api/scenarios, so it goes before the auth-only user routes
 app.use('/api', userRoutes);
 

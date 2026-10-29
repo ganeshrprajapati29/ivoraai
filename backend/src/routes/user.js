@@ -4,6 +4,8 @@ const { asyncH, istDay } = require('../utils');
 const { config } = require('../config');
 const User = require('../models/User');
 const CallSession = require('../models/CallSession');
+const { lessonIndex } = require('../services/curriculum');
+const { LessonProgress, Certificate } = require('../models/Learning');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -48,6 +50,8 @@ router.delete(
   '/me',
   asyncH(async (req, res) => {
     await CallSession.deleteMany({ user: req.user._id });
+    await LessonProgress.deleteMany({ user: req.user._id });
+    await Certificate.deleteMany({ user: req.user._id });
     await User.deleteOne({ _id: req.user._id });
     res.json({ ok: true });
   })
@@ -60,7 +64,7 @@ router.get(
     const calls = await CallSession.find({ user: req.user._id, status: 'ended', 'feedback.overallScore': { $exists: true } })
       .sort({ createdAt: -1 })
       .limit(30)
-      .select('scenarioId createdAt durationSeconds feedback.overallScore feedback.fluencyScore feedback.grammarScore feedback.vocabularyScore xpEarned')
+      .select('scenarioId lessonId createdAt durationSeconds feedback.overallScore feedback.fluencyScore feedback.grammarScore feedback.vocabularyScore xpEarned')
       .lean();
 
     const avg = (k) => (calls.length ? Math.round(calls.reduce((s, c) => s + (c.feedback?.[k] || 0), 0) / calls.length) : 0);
@@ -90,6 +94,7 @@ router.get(
       history: calls.map((c) => ({
         id: c._id,
         scenarioId: c.scenarioId,
+        title: c.lessonId ? `${lessonIndex[c.lessonId]?.emoji || '📘'}  ${lessonIndex[c.lessonId]?.title || 'Lesson'}` : null,
         date: c.createdAt,
         minutes: Math.max(1, Math.round(c.durationSeconds / 60)),
         score: c.feedback?.overallScore || 0,

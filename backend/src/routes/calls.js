@@ -5,7 +5,10 @@ const { asyncH, istDay, previousDay } = require('../utils');
 const { config } = require('../config');
 const CallSession = require('../models/CallSession');
 const { scenarios, getScenario } = require('../services/scenarios');
-const { createRealtimeClientSecret, analyseTranscript } = require('../services/openai');
+const { createRealtimeClientSecret, analyseTranscript, suggestReplies } = require('../services/openai');
+const { lessonIndex } = require('../services/curriculum');
+const { getLessonContent } = require('../services/lessonContent');
+const cache = require('../cache');
 const { createSimliSessionToken } = require('../services/simli');
 const { todayUsage } = require('./user');
 
@@ -37,21 +40,46 @@ router.post(
     // Close any call that was left open (app killed etc.)
     await CallSession.updateMany({ user: user._id, status: 'active' }, { status: 'ended', endedAt: new Date() });
 
+    const lesson = lessonIndex[req.body?.lessonId] || null;
     const scenario = getScenario(req.body?.scenarioId);
     const allowedSeconds = Math.min(usage.remainingSeconds, config.plans.maxCallSeconds);
     const safetyId = crypto.createHash('sha256').update(String(user._id)).digest('hex');
 
+    // Memory: what the learner shared in recent calls
+    const recent = await CallSession.find({ user: user._id, 'feedback.memory': { $nin: [null, ''] } })
+      .sort({ createdAt: -1 })
+      .limit(4)
+      .select('feedback.memory')
+      .lean();
+    const memories = recent.map((c) => c.feedback.memory).filter(Boolean);
+    let lessonContent = null;
+    if (lesson) {
+      try {
+        lessonContent = (await getLessonContent(lesson.id, user.nativeLanguage)).content;
+      } catch {
+        lessonContent = null;
+      }
+    }
+
     const [simliToken, openai] = await Promise.all([
       createSimliSessionToken({ maxSessionLength: allowedSeconds + 15 }),
-      createRealtimeClientSecret({ user, scenario, safetyId }),
+      createRealtimeClientSecret({ user, scenario, safetyId, extra: { memories, lesson, lessonContent } }),
     ]);
 
-    const call = await CallSession.create({ user: user._id, scenarioId: scenario.id, allowedSeconds });
+    const call = await CallSession.create({
+      user: user._id,
+      scenarioId: lesson ? 'lesson' : scenario.id,
+      lessonId: lesson?.id,
+      allowedSeconds,
+    });
 
     res.json({
       callId: call._id,
       allowedSeconds,
-      scenario: { id: scenario.id, title: scenario.title, emoji: scenario.emoji },
+      scenario: lesson
+        ? { id: 'lesson', title: lesson.title, emoji: lesson.emoji }
+        : { id: scenario.id, title: scenario.title, emoji: scenario.emoji },
+      lessonId: lesson?.id || null,
       simli: { sessionToken: simliToken },
       openai: { clientSecret: openai.value, model: openai.model },
       tutorName: 'Ivora',
@@ -84,7 +112,10 @@ router.post(
     call.status = 'ended';
     call.endedAt = new Date();
 
-    const scenario = getScenario(call.scenarioId);
+    const lessonMeta = call.lessonId ? lessonIndex[call.lessonId] : null;
+    const scenario = lessonMeta
+      ? { id: 'lesson', title: `Lesson: ${lessonMeta.title}`, brief: lessonMeta.goal }
+      : getScenario(call.scenarioId);
     try {
       call.feedback = await analyseTranscript({ user: req.user, scenario, transcript });
     } catch (e) {
@@ -118,6 +149,27 @@ router.post(
   })
 );
 
+// POST /api/calls/:id/hint { tutorLine } — "Try saying…" suggestions while the learner is stuck
+router.post(
+  '/calls/:id/hint',
+  asyncH(async (req, res) => {
+    const n = await cache.hit(`hint:${req.user._id}`, 60);
+    if (n > 12) return res.json({ hints: [] });
+    const call = await CallSession.findOne({ _id: req.params.id, user: req.user._id }).select('lessonId').lean();
+    if (!call) return res.status(404).json({ error: 'Call not found' });
+    try {
+      const hints = await suggestReplies({
+        user: req.user,
+        tutorLine: String(req.body?.tutorLine || ''),
+        lessonTitle: call.lessonId ? lessonIndex[call.lessonId]?.title : null,
+      });
+      res.json({ hints });
+    } catch {
+      res.json({ hints: [] });
+    }
+  })
+);
+
 // GET /api/calls/:id — reopen feedback from history
 router.get(
   '/calls/:id',
@@ -129,7 +181,8 @@ router.get(
 );
 
 function serialise(call) {
-  const s = getScenario(call.scenarioId);
+  const lm = call.lessonId ? lessonIndex[call.lessonId] : null;
+  const s = lm ? { id: 'lesson', title: lm.title, emoji: lm.emoji } : getScenario(call.scenarioId);
   return {
     id: call._id,
     scenario: { id: s.id, title: s.title, emoji: s.emoji },

@@ -11,34 +11,60 @@ const LEVEL_STYLE = {
     'The learner is ADVANCED. Speak naturally and fast like a native speaker, use rich vocabulary and push them with follow-up questions.',
 };
 
-function buildTutorInstructions(user, scenario) {
+function buildTutorInstructions(user, scenario, extra = {}) {
   const name = user.name || 'the learner';
   const native = user.nativeLanguage || 'Hindi';
   const interests = user.interests?.length ? user.interests.join(', ') : 'everyday life';
-  return [
+  const { memories = [], lesson = null, lessonContent = null } = extra;
+  const lines = [
     `You are Ivora, a warm, friendly and patient English speaking coach inside the Ivora AI app. You are an AI tutor (never claim to be a human).`,
     `You are on a face-to-face video call with ${name}. Their native language is ${native}. Their goal: ${user.goal || 'speak English confidently'}. Interests: ${interests}.`,
     LEVEL_STYLE[user.level] || LEVEL_STYLE.beginner,
-    `Session topic: ${scenario.title}. ${scenario.brief}`,
+  ];
+  if (memories.length) {
+    lines.push(
+      `What you remember from earlier calls with ${name} (use it naturally, e.g. ask how something went; never read this list out):`,
+      ...memories.map((m) => `- ${m}`)
+    );
+  }
+  if (lesson) {
+    const phrases = (lessonContent?.phrases || []).map((p) => `"${p.en}"`).join(', ');
+    lines.push(
+      `This is a GUIDED LESSON call. Lesson: "${lesson.title}" (${lesson.levelTitle}, unit "${lesson.unitTitle}"). Goal: ${lesson.goal}. Grammar focus: ${lesson.grammar}.`,
+      phrases ? `Target phrases the learner should use: ${phrases}.` : '',
+      `Lead the session like a real teacher, step by step:`,
+      `1) Greet ${name} and say in one sentence what you'll practise today.`,
+      `2) Model one target phrase, ask ${name} to repeat it, then ask a question where they must use it. Move through the phrases one by one.`,
+      `3) When they make a mistake with the grammar focus, correct it kindly and ask them to say the corrected sentence again.`,
+      `4) After they've used most phrases, do a short free role-play about the lesson topic.`,
+      `5) Finish by praising one specific thing and telling them one thing to practise next.`,
+      lessonContent?.practicePrompt ? `A good first practice question: ${lessonContent.practicePrompt}` : ''
+    );
+  } else {
+    lines.push(`Session topic: ${scenario.title}. ${scenario.brief}`);
+  }
+  lines.push(
     `Rules:`,
     `- Speak ONLY in English, except: when the learner clearly does not understand or asks, explain briefly in ${native} and then return to English.`,
     `- Keep each reply short (1-3 sentences) so the learner talks more than you. Always end with a question or a prompt to continue.`,
-    `- Gently correct important grammar or word mistakes right after the learner speaks: "Small tip: you can say '...'" then continue the conversation. Do not correct every tiny mistake.`,
-    `- If pronunciation of a word seems wrong (transcript looks odd), model the correct word clearly once.`,
+    `- Gently correct important grammar or word mistakes right after the learner speaks: "Small tip: you can say '...'" then continue. Do not correct every tiny mistake.`,
+    `- If pronunciation of a word seems wrong (transcript looks odd), model the correct word clearly once and ask them to repeat.`,
+    `- If the learner is silent or stuck, give them a simple sentence they can repeat.`,
     `- Be encouraging and non-judgmental. Praise real progress.`,
     `- Stay on safe, friendly topics suitable for all ages. Politely steer away from inappropriate content.`,
-    `- Start the call by greeting ${name} by name and asking an easy opening question related to the topic.`,
-  ].join('\n');
+    `- Start the call by greeting ${name} by name.`
+  );
+  return lines.filter(Boolean).join('\n');
 }
 
 /** Mints a short-lived OpenAI Realtime client secret (ek_...) for the in-app call. */
-async function createRealtimeClientSecret({ user, scenario, safetyId }) {
+async function createRealtimeClientSecret({ user, scenario, safetyId, extra }) {
   const body = {
     expires_after: { anchor: 'created_at', seconds: 600 },
     session: {
       type: 'realtime',
       model: config.openai.realtimeModel,
-      instructions: buildTutorInstructions(user, scenario),
+      instructions: buildTutorInstructions(user, scenario, extra),
       audio: {
         input: {
           transcription: { model: config.openai.transcribeModel, language: 'en' },
@@ -99,7 +125,8 @@ Return strict JSON with this shape:
  "summaryNative": "same summary in ${native}",
  "corrections": [{"original": "learner's sentence", "corrected": "better sentence", "explanation": "short reason in ${native} (simple)"}],
  "newWords": [{"word": "useful word/phrase for this topic", "meaning": "meaning in ${native}", "example": "short English example"}],
- "tips": ["2-3 short actionable tips in simple English"]
+ "tips": ["2-3 short actionable tips in simple English"],
+ "memory": "1-2 short sentences of personal facts, plans or topics the learner shared that the tutor should remember and follow up on next time (empty string if none)"
 }
 Give at most 6 corrections (most important first) and 5 newWords. Be fair: short answers mean lower fluency. Scores should reflect a ${user.level} learner honestly.`;
 
@@ -144,7 +171,37 @@ Give at most 6 corrections (most important first) and 5 newWords. Be fair: short
       word: String(w.word || ''), meaning: String(w.meaning || ''), example: String(w.example || ''),
     })),
     tips: arr(fb.tips).slice(0, 3).map(String),
+    memory: String(fb.memory || '').slice(0, 400),
   };
 }
 
-module.exports = { createRealtimeClientSecret, analyseTranscript, buildTutorInstructions };
+/** Two short sentences the learner could say next (shown as "Try saying" hints during a call). */
+async function suggestReplies({ user, tutorLine, lessonTitle }) {
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.openai.apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: config.openai.feedbackModel,
+      response_format: { type: 'json_object' },
+      temperature: 0.7,
+      messages: [
+        {
+          role: 'system',
+          content: `A ${user.level} English learner is stuck answering their tutor${lessonTitle ? ` in a lesson about "${lessonTitle}"` : ''}. Return JSON {"hints": ["...", "..."]}: two natural replies they could say, 4-14 words each, at their level.`,
+        },
+        { role: 'user', content: `Tutor said: "${String(tutorLine).slice(0, 500)}"` },
+      ],
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('Hints unavailable');
+  try {
+    const h = JSON.parse(data.choices[0].message.content).hints;
+    return (Array.isArray(h) ? h : []).map(String).slice(0, 2);
+  } catch {
+    return [];
+  }
+}
+
+module.exports = { createRealtimeClientSecret, analyseTranscript, buildTutorInstructions, suggestReplies };

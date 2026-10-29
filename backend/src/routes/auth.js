@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { sendWhatsappOtp } = require('../services/whatsappOtp');
 const { signToken } = require('../middleware/auth');
 const { hashOtp, randomOtp, normalisePhone, asyncH } = require('../utils');
+const cache = require('../cache');
 
 const router = express.Router();
 
@@ -21,6 +22,9 @@ router.post(
     const norm = normalisePhone(req.body.countryCode, req.body.phone);
     if (!norm) return res.status(400).json({ error: 'Please enter a valid mobile number' });
 
+    if ((await cache.hit(`otp:day:${norm.full}`, 86400)) > 10) {
+      return res.status(429).json({ error: 'Too many OTP requests for this number today. Please try tomorrow.' });
+    }
     const existing = await Otp.findOne({ phone: norm.full });
     if (existing) {
       const wait = config.otp.resendSeconds - Math.floor((Date.now() - existing.lastSentAt.getTime()) / 1000);
