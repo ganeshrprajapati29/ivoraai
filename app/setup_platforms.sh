@@ -30,7 +30,7 @@ echo "✔ minSdk set to 24 in $GRADLE"
 
 PLIST=ios/Runner/Info.plist
 if ! grep -q NSMicrophoneUsageDescription "$PLIST"; then
-  perl -0pi -e 's|<dict>|<dict>\n\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Ivora needs your microphone so you can talk with your AI English coach.</string>|' "$PLIST"
+  perl -0pi -e 's|<dict>|<dict>\n\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Ivora needs your microphone so you can talk with your AI English coach.</string>\n\t<key>NSPhotoLibraryUsageDescription</key>\n\t<string>Choose a profile photo for your Ivora account.</string>\n\t<key>NSCameraUsageDescription</key>\n\t<string>Take a profile photo for your Ivora account.</string>|' "$PLIST"
   perl -0pi -e 's|(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)|${1}Ivora AI${2}|' "$PLIST"
   echo "✔ iOS microphone permission added"
 fi

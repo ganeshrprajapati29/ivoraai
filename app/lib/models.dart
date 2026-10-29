@@ -6,7 +6,9 @@ class AppUser {
   final String? name;
   final List<String> interests;
   final int dailyGoalMinutes, xp, streak, bestStreak, totalMinutes, totalCalls;
-  final bool onboarded;
+  final bool onboarded, placementDone;
+  final String? photoUrl;
+  final int lessonsCompleted, certificates;
 
   AppUser.fromJson(Map<String, dynamic> j)
       : id = '${j['id']}',
@@ -23,7 +25,11 @@ class AppUser {
         bestStreak = _i(j['bestStreak']),
         totalMinutes = _i(j['totalMinutes']),
         totalCalls = _i(j['totalCalls']),
-        onboarded = j['onboarded'] == true;
+        onboarded = j['onboarded'] == true,
+        placementDone = j['placementDone'] == true,
+        photoUrl = j['photoUrl'],
+        lessonsCompleted = _i(j['lessonsCompleted']),
+        certificates = _i(j['certificates']);
 
   bool get isPremium => plan == 'premium';
   String get firstName => (name ?? '').trim().split(' ').first;
@@ -102,11 +108,13 @@ class CallResult {
 
 class HistoryItem {
   final String id, scenarioId;
+  final String? title;
   final DateTime date;
   final int minutes, score, xp;
   HistoryItem.fromJson(Map<String, dynamic> j)
       : id = '${j['id']}',
         scenarioId = j['scenarioId'] ?? '',
+        title = j['title'],
         date = DateTime.tryParse('${j['date']}')?.toLocal() ?? DateTime.now(),
         minutes = _i(j['minutes']),
         score = _i(j['score']),
@@ -121,4 +129,126 @@ class ProgressData {
       : averages = ((j['averages'] as Map?) ?? {}).map((k, v) => MapEntry('$k', _i(v))),
         week = ((j['week'] as List?) ?? []).map((e) => MapEntry('${e['day']}', _i(e['minutes']))).toList(),
         history = ((j['history'] as List?) ?? []).map((e) => HistoryItem.fromJson(e)).toList();
+}
+
+// ---------------- Learning ----------------
+
+class LessonNode {
+  final String id, title, emoji, goal, status;
+  final int bestScore;
+  LessonNode.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        title = j['title'] ?? '',
+        emoji = j['emoji'] ?? '📘',
+        goal = j['goal'] ?? '',
+        status = j['status'] ?? 'locked',
+        bestScore = _i(j['bestScore']);
+  bool get locked => status == 'locked';
+  bool get done => status == 'completed';
+}
+
+class UnitNode {
+  final String id, title, emoji;
+  final int done, total;
+  final String? certificateCode;
+  final List<LessonNode> lessons;
+  UnitNode.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        title = j['title'] ?? '',
+        emoji = j['emoji'] ?? '📗',
+        done = _i(j['done']),
+        total = _i(j['total']),
+        certificateCode = j['certificate']?['code'],
+        lessons = ((j['lessons'] as List?) ?? []).map((e) => LessonNode.fromJson(e)).toList();
+}
+
+class LevelNode {
+  final String id, title, subtitle;
+  final bool current;
+  final List<UnitNode> units;
+  LevelNode.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        title = j['title'] ?? '',
+        subtitle = j['subtitle'] ?? '',
+        current = j['current'] == true,
+        units = ((j['units'] as List?) ?? []).map((e) => UnitNode.fromJson(e)).toList();
+}
+
+class NextLesson {
+  final String id, title, emoji, unitTitle, levelTitle;
+  NextLesson.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        title = j['title'] ?? '',
+        emoji = j['emoji'] ?? '📘',
+        unitTitle = j['unitTitle'] ?? '',
+        levelTitle = j['levelTitle'] ?? '';
+}
+
+class LearnPath {
+  final List<LevelNode> levels;
+  final NextLesson? next;
+  LearnPath.fromJson(Map<String, dynamic> j)
+      : levels = ((j['levels'] as List?) ?? []).map((e) => LevelNode.fromJson(e)).toList(),
+        next = j['next'] == null ? null : NextLesson.fromJson(j['next']);
+}
+
+class Phrase {
+  final String en, native, example;
+  Phrase.fromJson(Map<String, dynamic> j)
+      : en = j['en'] ?? '',
+        native = j['native'] ?? '',
+        example = j['example'] ?? '';
+}
+
+class QuizItem {
+  final String type, question, explanation;
+  final String? text, audioText;
+  final List<String> options;
+  final int answer;
+  QuizItem.fromJson(Map<String, dynamic> j)
+      : type = j['type'] ?? 'mcq',
+        question = j['question'] ?? '',
+        explanation = j['explanation'] ?? '',
+        text = j['text'],
+        audioText = j['audioText'],
+        options = _sl(j['options']),
+        answer = _i(j['answer']);
+  bool get isSpeak => type == 'speak';
+}
+
+class LessonData {
+  final String id, title, emoji, goal, grammarFocus, unitTitle, levelTitle;
+  final String intro, introNative, grammarTitle, grammarExplanation, practicePrompt;
+  final List<String> grammarExamples;
+  final List<Phrase> phrases;
+  final List<QuizItem> quiz;
+  LessonData.fromJson(Map<String, dynamic> j)
+      : id = j['lesson']['id'],
+        title = j['lesson']['title'] ?? '',
+        emoji = j['lesson']['emoji'] ?? '📘',
+        goal = j['lesson']['goal'] ?? '',
+        grammarFocus = j['lesson']['grammar'] ?? '',
+        unitTitle = j['lesson']['unitTitle'] ?? '',
+        levelTitle = j['lesson']['levelTitle'] ?? '',
+        intro = j['content']['intro'] ?? '',
+        introNative = j['content']['introNative'] ?? '',
+        grammarTitle = j['content']['grammar']?['title'] ?? '',
+        grammarExplanation = j['content']['grammar']?['explanation'] ?? '',
+        grammarExamples = _sl(j['content']['grammar']?['examples']),
+        practicePrompt = j['content']['practicePrompt'] ?? '',
+        phrases = ((j['content']['phrases'] as List?) ?? []).map((e) => Phrase.fromJson(e)).toList(),
+        quiz = ((j['content']['quiz'] as List?) ?? []).map((e) => QuizItem.fromJson(e)).toList();
+}
+
+class CertificateItem {
+  final String code, title, levelTitle, url;
+  final int averageScore;
+  final DateTime issuedAt;
+  CertificateItem.fromJson(Map<String, dynamic> j)
+      : code = j['code'],
+        title = j['title'] ?? '',
+        levelTitle = j['levelTitle'] ?? '',
+        url = j['url'] ?? '',
+        averageScore = _i(j['averageScore']),
+        issuedAt = DateTime.tryParse('${j['issuedAt']}')?.toLocal() ?? DateTime.now();
 }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models.dart';
 import 'api.dart';
+import 'voice.dart';
 
 /// Holds login state + current user. Screens listen to it via Provider.
 class AppState extends ChangeNotifier {
@@ -19,6 +20,7 @@ class AppState extends ChangeNotifier {
 
   AppState() {
     api.onUnauthorized = logout;
+    IvoraVoice.instance.attach(api);
   }
 
   Future<void> boot() async {

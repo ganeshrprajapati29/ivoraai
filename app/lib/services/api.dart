@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import '../config.dart';
 import 'demo_backend.dart';
 
@@ -36,6 +37,28 @@ class Api {
   Future<Map<String, dynamic>> delete(String path) => AppConfig.demo
       ? DemoBackend.instance.handle('DELETE', path, null)
       : _send(() => http.delete(_u(path), headers: _headers));
+
+  /// Multipart upload (photo, voice recording).
+  Future<Map<String, dynamic>> postFile(String path, String field, String filePath, [Map<String, String>? fields]) {
+    return _send(() async {
+      final req = http.MultipartRequest('POST', _u(path));
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      if (fields != null) req.fields.addAll(fields);
+      req.files.add(await http.MultipartFile.fromPath(field, filePath, contentType: _mime(filePath)));
+      return http.Response.fromStream(await req.send());
+    });
+  }
+
+  static MediaType? _mime(String p) {
+    final e = p.split('.').last.toLowerCase();
+    return switch (e) {
+      'jpg' || 'jpeg' => MediaType('image', 'jpeg'),
+      'png' => MediaType('image', 'png'),
+      'webp' => MediaType('image', 'webp'),
+      'm4a' => MediaType('audio', 'mp4'),
+      _ => null,
+    };
+  }
 
   Future<Map<String, dynamic>> _send(Future<http.Response> Function() fn) async {
     http.Response res;

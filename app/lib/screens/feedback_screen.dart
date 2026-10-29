@@ -4,6 +4,8 @@ import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/voice_widgets.dart';
+import '../services/voice.dart';
 
 class FeedbackScreen extends StatefulWidget {
   final String callId;
@@ -27,10 +29,19 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Future<void> _load() async {
     try {
       final j = await context.read<AppState>().api.get('/api/calls/${widget.callId}');
-      if (mounted) setState(() => _r = CallResult.fromJson(j['call']));
+      if (!mounted) return;
+      final r = CallResult.fromJson(j['call']);
+      setState(() => _r = r);
+      if (r.summary.isNotEmpty) IvoraVoice.instance.say(r.summary);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
+  }
+
+  @override
+  void dispose() {
+    IvoraVoice.instance.stop();
+    super.dispose();
   }
 
   @override
@@ -68,12 +79,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         if (r.summary.isNotEmpty) ...[
           const SizedBox(height: 22),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const TutorBadge(size: 40),
+            const LiveTutor(size: 40),
             const SizedBox(width: 12),
             Expanded(
               child: Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(_native && r.summaryNative.isNotEmpty ? r.summaryNative : r.summary, style: t.bodyLarge),
+                  const SizedBox(height: 8),
+                  SayButton(_native && r.summaryNative.isNotEmpty ? r.summaryNative : r.summary, size: 34),
                   if (r.summaryNative.isNotEmpty)
                     GestureDetector(
                       onTap: () => setState(() => _native = !_native),

@@ -5,6 +5,9 @@ import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'paywall_screen.dart';
+import 'certificates_screen.dart';
+import 'placement_screen.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -63,6 +66,19 @@ class ProfileScreen extends StatelessWidget {
     if (v != null && v.length >= 2) await s.updateProfile({'name': v});
   }
 
+  Future<void> _pickPhoto(BuildContext context) async {
+    final s = context.read<AppState>();
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 720, maxHeight: 720, imageQuality: 85);
+    if (x == null) return;
+    try {
+      final r = await s.api.postFile('/api/me/photo', 'photo', x.path);
+      s.applyUserJson(r['user']);
+      if (context.mounted) showSnack(context, 'Photo updated');
+    } catch (e) {
+      if (context.mounted) showSnack(context, '$e');
+    }
+  }
+
   Future<void> _deleteAccount(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -92,13 +108,35 @@ class ProfileScreen extends StatelessWidget {
     return SafeArea(
       child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 28), children: [
         Row(children: [
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: IvoraColors.brandDiagonal),
-            child: Text((u.firstName.isEmpty ? '?' : u.firstName[0]).toUpperCase(),
-                style: t.headlineMedium?.copyWith(color: Colors.white)),
+          GestureDetector(
+            onTap: () => _pickPhoto(context),
+            child: Stack(children: [
+              Container(
+                width: 68,
+                height: 68,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: IvoraColors.brandDiagonal,
+                  image: u.photoUrl == null
+                      ? null
+                      : DecorationImage(image: NetworkImage('${AppConfig.apiBaseUrl}${u.photoUrl}'), fit: BoxFit.cover),
+                ),
+                child: u.photoUrl != null
+                    ? null
+                    : Text((u.firstName.isEmpty ? '?' : u.firstName[0]).toUpperCase(),
+                        style: t.headlineMedium?.copyWith(color: Colors.white)),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: IvoraColors.paper, border: Border.all(color: IvoraColors.line)),
+                  child: const Icon(Icons.photo_camera_rounded, size: 14, color: IvoraColors.blue),
+                ),
+              ),
+            ]),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -151,6 +189,10 @@ class ProfileScreen extends StatelessWidget {
             'dailyGoalMinutes',
             numeric: true)),
         _row(context, 'Main goal', u.goal, null),
+        _row(context, 'Certificates', '${u.certificates}',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CertificatesScreen()))),
+        _row(context, 'Retake level test', '',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacementScreen()))),
         const SizedBox(height: 22),
         Text('Account', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
         _row(context, 'Log out', '', () => s.logout()),

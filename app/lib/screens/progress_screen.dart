@@ -93,7 +93,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     child: Row(children: [
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(titles[h.scenarioId] ?? 'Call', style: t.titleMedium),
+                          Text(h.title ?? titles[h.scenarioId] ?? 'Call', style: t.titleMedium),
                           Text('${DateFormat('d MMM, h:mm a').format(h.date)}  ·  ${h.minutes} min', style: t.bodySmall),
                         ]),
                       ),

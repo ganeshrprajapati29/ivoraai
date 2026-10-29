@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'home_screen.dart';
+import 'learn_screen.dart';
 import 'progress_screen.dart';
 import 'profile_screen.dart';
 
@@ -17,8 +18,9 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _tab, children: [
-        const HomeScreen(),
-        ProgressScreen(key: ValueKey('progress$_tab')),
+        HomeScreen(onOpenLearn: () => setState(() => _tab = 1)),
+        LearnScreen(key: ValueKey('learn${_tab == 1}')),
+        ProgressScreen(key: ValueKey('progress${_tab == 2}')),
         const ProfileScreen(),
       ]),
       bottomNavigationBar: Container(
@@ -32,6 +34,7 @@ class _HomeShellState extends State<HomeShell> {
           onDestinationSelected: (i) => setState(() => _tab = i),
           destinations: const [
             NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded, color: IvoraColors.blue), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school_rounded, color: IvoraColors.blue), label: 'Learn'),
             NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights_rounded, color: IvoraColors.blue), label: 'Progress'),
             NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded, color: IvoraColors.blue), label: 'Profile'),
           ],

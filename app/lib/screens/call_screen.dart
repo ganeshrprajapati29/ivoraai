@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../config.dart';
 import '../models.dart';
 import '../services/app_state.dart';
+import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'demo_call_screen.dart';
@@ -14,7 +15,12 @@ import 'paywall_screen.dart';
 
 /// Opens a live face-to-face call with the Ivora avatar.
 /// The call itself (Simli face + OpenAI voice) runs in the backend's /call page inside a WebView.
-Future<void> startCall(BuildContext context, Scenario? scenario) async {
+Future<void> startCall(BuildContext context, Scenario? scenario) => _start(context, scenario?.id ?? 'free_talk', null);
+
+/// A guided video lesson: Ivora teaches the lesson's phrases and grammar face to face.
+Future<void> startLessonCall(BuildContext context, String lessonId) => _start(context, 'lesson', lessonId);
+
+Future<void> _start(BuildContext context, String id, String? lessonId) async {
   final status = await Permission.microphone.request();
   if (!context.mounted) return;
   if (!status.isGranted) {
@@ -27,16 +33,19 @@ Future<void> startCall(BuildContext context, Scenario? scenario) async {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const PaywallScreen(limitReached: true)));
     return;
   }
-  final id = scenario?.id ?? 'free_talk';
+  await IvoraVoice.instance.stop();
+  if (!context.mounted) return;
   Navigator.push(
     context,
-    MaterialPageRoute(builder: (_) => AppConfig.demo ? DemoCallScreen(scenarioId: id) : CallScreen(scenarioId: id)),
+    MaterialPageRoute(
+        builder: (_) => AppConfig.demo ? DemoCallScreen(scenarioId: id) : CallScreen(scenarioId: id, lessonId: lessonId)),
   );
 }
 
 class CallScreen extends StatefulWidget {
   final String scenarioId;
-  const CallScreen({super.key, required this.scenarioId});
+  final String? lessonId;
+  const CallScreen({super.key, required this.scenarioId, this.lessonId});
   @override
   State<CallScreen> createState() => _CallScreenState();
 }
@@ -107,7 +116,7 @@ class _CallScreenState extends State<CallScreen> {
   @override
   Widget build(BuildContext context) {
     final token = context.read<AppState>().token ?? '';
-    final url = '${AppConfig.apiBaseUrl}/call#token=${Uri.encodeComponent(token)}&scenario=${widget.scenarioId}';
+    final url = '${AppConfig.apiBaseUrl}/call#token=${Uri.encodeComponent(token)}&scenario=${widget.scenarioId}${widget.lessonId == null ? '' : '&lesson=${widget.lessonId}'}';
 
     return PopScope(
       canPop: false,

@@ -6,9 +6,13 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'call_screen.dart';
 import 'paywall_screen.dart';
+import 'placement_screen.dart';
+import '../widgets/voice_widgets.dart';
+import '../services/voice.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  final VoidCallback? onOpenLearn;
+  const HomeScreen({super.key, this.onOpenLearn});
 
   String _greeting() {
     final h = DateTime.now().hour;
@@ -43,7 +47,15 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 26),
 
           // The tutor — the one big moment on this screen
-          Center(child: TutorBadge(size: 156, speaking: leftMin > 0)),
+          Center(
+            child: LiveTutor(
+              size: 156,
+              onTap: () => IvoraVoice.instance.say(
+                  '${_greeting()}${u.firstName.isEmpty ? '' : ', ${u.firstName}'}! I\'m Ivora. Shall we practise some English today? Tap Call Ivora to talk face to face, or open Learn for today\'s lesson.'),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text('Tap Ivora to hear her', textAlign: TextAlign.center, style: t.bodySmall),
           const SizedBox(height: 18),
           Text('${_greeting()}${u.firstName.isEmpty ? '' : ', ${u.firstName}'}',
               textAlign: TextAlign.center, style: t.headlineMedium),
@@ -76,8 +88,23 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
 
+          const SizedBox(height: 22),
+          if (!u.placementDone)
+            _Banner(
+              icon: Icons.explore_rounded,
+              title: 'Find your level',
+              sub: '3-minute test so your lessons start in the right place',
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacementScreen())),
+            ),
+          _Banner(
+            icon: Icons.school_rounded,
+            title: u.lessonsCompleted == 0 ? 'Start your first lesson' : 'Continue your lessons',
+            sub: '${u.lessonsCompleted} lessons done · ${u.certificates} certificates',
+            onTap: onOpenLearn,
+          ),
+
           if (forYou.isNotEmpty) ...[
-            const SizedBox(height: 30),
+            const SizedBox(height: 18),
             Text('Practice for you', style: t.titleLarge),
             const SizedBox(height: 4),
             ...forYou.map((sc) => _ScenarioRow(sc)),
@@ -88,6 +115,39 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 4),
             ...more.map((sc) => _ScenarioRow(sc)),
           ],
+        ]),
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  final IconData icon;
+  final String title, sub;
+  final VoidCallback? onTap;
+  const _Banner({required this.icon, required this.title, required this.sub, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        onTap: onTap,
+        child: Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: IvoraColors.brandDiagonal),
+            child: Icon(icon, color: Colors.white, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              Text(sub, style: t.bodySmall),
+            ]),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
         ]),
       ),
     );
