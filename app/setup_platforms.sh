@@ -7,6 +7,12 @@ flutter create --org com.ivoraai --project-name ivora_ai --platforms=android,ios
 flutter pub get
 rm -f test/widget_test.dart   # template test refers to the counter app
 
+# Newer Android Gradle Plugin rejects 'proguard-android.txt' used by some plugins (e.g. flutter_inappwebview).
+PUB_CACHE_DIR="${PUB_CACHE:-$HOME/.pub-cache}"
+find "$PUB_CACHE_DIR/hosted" -path '*/android/build.gradle*' -type f 2>/dev/null \
+  -exec grep -l "proguard-android.txt" {} + 2>/dev/null \
+  | while read -r f; do sed -i.bak "s/proguard-android\.txt/proguard-android-optimize.txt/g" "$f"; echo "✔ patched $f"; done
+
 MANIFEST=android/app/src/main/AndroidManifest.xml
 if ! grep -q RECORD_AUDIO "$MANIFEST"; then
   # Insert permissions right after the opening <manifest ...> tag
