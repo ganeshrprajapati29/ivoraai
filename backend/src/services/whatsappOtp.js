@@ -23,7 +23,11 @@ async function sendWhatsappOtp({ phone, countryCode, otp }) {
     return { ok: true, dev: true };
   }
 
-  if (!config.apitxt.sendUrl) throw new Error('APITXT_SEND_URL is not configured');
+  const problem = configProblem();
+  if (problem) {
+    console.error(`[otp] NOT SENT — ${problem}`);
+    throw new Error('WhatsApp OTP is not configured on the server');
+  }
 
   const url = fillUrl(config.apitxt.sendUrl, vars);
   const headers = {};
@@ -37,18 +41,49 @@ async function sendWhatsappOtp({ phone, countryCode, otp }) {
     init.body = fill(config.apitxt.postBody || '{}', vars);
   }
 
-  const res = await fetch(url, init);
-  const text = await res.text();
-  if (!res.ok) {
-    console.error('[otp] apitxt error', res.status, text.slice(0, 300));
+  let res;
+  let text = '';
+  try {
+    res = await fetch(url, init);
+    text = await res.text();
+  } catch (e) {
+    console.error('[otp] apitxt unreachable:', e.message);
     throw new Error('Could not send WhatsApp OTP');
   }
-  // Many SMS/WhatsApp gateways return 200 with an error inside the body.
-  if (/"status"\s*:\s*"?(error|fail|false)/i.test(text)) {
-    console.error('[otp] apitxt rejected', text.slice(0, 300));
+  const safe = text.slice(0, 300).split(otp).join('******');
+  const host = (() => {
+    try {
+      const u = new URL(url);
+      return u.host + u.pathname;
+    } catch {
+      return '?';
+    }
+  })();
+  console.log(`[otp] apitxt ${config.apitxt.method} ${host} → ${res.status} ${safe}`);
+
+  if (!res.ok) throw new Error('Could not send WhatsApp OTP');
+  // Gateways often answer 200 with an error inside the body
+  if (/"?(status|success|type|return)"?\s*[:=]\s*"?(error|fail|failed|false|0|invalid)\b/i.test(text) || /\b(invalid|unauthori[sz]ed|insufficient|not allowed|error)\b/i.test(text) && !/success/i.test(text)) {
     throw new Error('Could not send WhatsApp OTP');
   }
   return { ok: true };
 }
 
-module.exports = { sendWhatsappOtp };
+/** Explains what's wrong with the OTP settings, or returns null when they look usable. */
+function configProblem() {
+  const { sendUrl, method, postBody } = config.apitxt;
+  if (!sendUrl) return 'APITXT_SEND_URL is empty';
+  let u;
+  try {
+    u = new URL(sendUrl.replace(/\{[A-Z_]+\}/g, 'x'));
+  } catch {
+    return `APITXT_SEND_URL is not a valid URL`;
+  }
+  const where = method === 'POST' ? `${sendUrl} ${postBody || ''}` : sendUrl;
+  if (!/\{OTP\}/.test(where)) return 'APITXT_SEND_URL has no {OTP} placeholder — the code would never be sent';
+  if (!/\{(PHONE|MOBILE)\}/.test(where)) return 'APITXT_SEND_URL has no {PHONE} or {MOBILE} placeholder';
+  if (method !== 'POST' && (u.pathname === '/' || u.pathname === '') && !u.search) return 'APITXT_SEND_URL is only the website address, not the API endpoint';
+  return null;
+}
+
+module.exports = { sendWhatsappOtp, configProblem };

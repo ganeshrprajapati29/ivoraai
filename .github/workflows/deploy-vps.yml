@@ -125,5 +125,6 @@ jobs:
       - name: Smoke test
         run: |
           URL=$(grep -oE 'IVORA_URL=\S+' deploy.log | cut -d= -f2)
-          curl -fsS "$URL/health"
+          H=$(curl -fsS "$URL/health"); echo "$H"
+          echo "$H" | grep -q '"otp":"ok"' || echo "::warning title=WhatsApp OTP::$(echo "$H" | sed -E 's/.*"otp":"([^"]*)".*/\1/')"
           curl -fsS "$URL/api/scenarios" | head -c 200; echo

@@ -21,7 +21,7 @@ app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', (req, res) =>
-  res.json({ ok: true, name: 'ivora-ai', redis: cache.status(), db: require('mongoose').connection.readyState === 1, time: new Date().toISOString() })
+  res.json({ ok: true, name: 'ivora-ai', otp: config.otp.devMode ? 'dev-mode' : require('./services/whatsappOtp').configProblem() || 'ok', redis: cache.status(), db: require('mongoose').connection.readyState === 1, time: new Date().toISOString() })
 );
 
 // The live avatar call page that the app opens in a WebView
