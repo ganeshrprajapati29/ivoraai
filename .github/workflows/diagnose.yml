@@ -43,6 +43,9 @@ jobs:
           K=$(grep "^APITXT_API_KEY=" backend/.env | cut -d= -f2-); echo "api key set: $([ -n "$K" ] && echo yes || echo NO)"
           echo "== containers"
           docker compose -p ivora ps --format '{{.Service}} {{.State}}'
+          echo "== apitxt access check (invalid number, nothing is sent)"
+          AK=$(grep "^APITXT_API_KEY=" backend/.env | cut -d= -f2-)
+          curl -sS -m 20 -X POST https://apitxt.com/api/sendOTP --data-urlencode "authkey=$AK" -d mobile=0 -d otp=000000 -d channel=whatsapp -w "  HTTP %{http_code}" | head -c 400; echo
           echo "== otp log"
           docker compose -p ivora logs --since 24h backend 2>&1 | grep -iE "otp|apitxt" | tail -40
           echo "== recent errors"
