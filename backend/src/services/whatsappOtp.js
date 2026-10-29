@@ -5,7 +5,8 @@ const { config } = require('../config');
  *
  * Default (recommended): apitxt's documented OTP API —
  *   POST https://apitxt.com/api/sendOTP   (form-urlencoded)
- *   authkey=<APITXT_API_KEY>  mobile=919999999999  otp=123456  channel=whatsapp
+ *   authkey=<APITXT_API_KEY>  mobile=919999999999  otp=123456  channel=whatsapp  country=91
+ *   optional: template_name / template_id / project_ref_id (APITXT_WA_TEMPLATE_NAME, APITXT_TEMPLATE_ID, APITXT_PROJECT_REF_ID)
  *   → {"status":"success","message":"OTP Sent Successfully","data":{"request_id":"…"}}
  * We generate and verify the OTP ourselves; apitxt only delivers it.
  *
@@ -72,6 +73,10 @@ async function sendWhatsappOtp({ phone, countryCode, otp }) {
         mobile: phone, // 91XXXXXXXXXX
         otp,
         channel: config.apitxt.channel || 'whatsapp',
+        country: countryCode, // without '+', e.g. 91 — required by apitxt for WhatsApp
+        ...(config.apitxt.templateName ? { template_name: config.apitxt.templateName } : {}),
+        ...(config.apitxt.templateId ? { template_id: config.apitxt.templateId } : {}),
+        ...(config.apitxt.projectRefId ? { project_ref_id: config.apitxt.projectRefId } : {}),
       }).toString(),
     };
   }
@@ -106,8 +111,9 @@ async function sendWhatsappOtp({ phone, countryCode, otp }) {
   const ok = res.ok && (body ? String(body.status).toLowerCase() === 'success' || body.success === true : !/error|invalid|fail/i.test(text));
   if (!ok) {
     const reason = {
+      400: body?.message || 'bad request',
       401: 'invalid or expired apitxt API key',
-      403: 'apitxt template/sender not approved',
+      403: body?.status === 'IP_NOT_ALLOWED' ? 'VPS IP is not whitelisted in apitxt' : 'apitxt template/sender not approved',
       422: 'mobile number format rejected',
       429: 'apitxt rate limit',
     }[res.status];

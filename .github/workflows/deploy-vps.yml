@@ -93,6 +93,9 @@ jobs:
             echo "APITXT_SEND_URL=${APITXT_SEND_URL}"
             echo "APITXT_METHOD=${APITXT_METHOD:-GET}"
             echo "OTP_DEV_MODE=${OTP_DEV_MODE:-false}"
+            [ -n "$APITXT_WA_TEMPLATE_NAME" ] && echo "APITXT_WA_TEMPLATE_NAME=${APITXT_WA_TEMPLATE_NAME}"
+            [ -n "$APITXT_PROJECT_REF_ID" ] && echo "APITXT_PROJECT_REF_ID=${APITXT_PROJECT_REF_ID}"
+            true
           } > backend/.env
         env:
           DOMAIN: ${{ secrets.DOMAIN }}
@@ -103,6 +106,8 @@ jobs:
           APITXT_SEND_URL: ${{ secrets.APITXT_SEND_URL }}
           APITXT_METHOD: ${{ secrets.APITXT_METHOD }}
           OTP_DEV_MODE: ${{ secrets.OTP_DEV_MODE }}
+          APITXT_WA_TEMPLATE_NAME: ${{ secrets.APITXT_WA_TEMPLATE_NAME }}
+          APITXT_PROJECT_REF_ID: ${{ secrets.APITXT_PROJECT_REF_ID }}
 
       - name: Upload code to VPS
         env:

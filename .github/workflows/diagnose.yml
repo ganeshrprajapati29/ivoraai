@@ -45,9 +45,7 @@ jobs:
           docker compose -p ivora ps --format '{{.Service}} {{.State}}'
           echo "== apitxt access check (invalid number, nothing is sent)"
           AK=$(grep "^APITXT_API_KEY=" backend/.env | cut -d= -f2-)
-          for c in 91 IN in +91 India; do
-            echo "country=$c → $(curl -sS -m 20 -X POST https://apitxt.com/api/sendOTP --data-urlencode "authkey=$AK" -d mobile=0 -d otp=000000 -d channel=whatsapp --data-urlencode "country=$c" -w '  HTTP %{http_code}' | head -c 300)"
-          done
+          echo "→ $(curl -sS -m 20 -X POST https://apitxt.com/api/sendOTP --data-urlencode "authkey=$AK" -d mobile=1 -d otp=000000 -d channel=whatsapp -d country=91 -w '  HTTP %{http_code}' | head -c 300)"
           echo "== otp log"
           docker compose -p ivora logs --since 24h backend 2>&1 | grep -iE "otp|apitxt" | tail -40
           echo "== recent errors"
