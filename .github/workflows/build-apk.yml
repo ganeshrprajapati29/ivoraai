@@ -41,23 +41,25 @@ jobs:
       - name: Static check
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - name: Build demo APK
+      - name: Build APK (live if a server is configured, otherwise demo)
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          DOMAIN: ${{ secrets.DOMAIN }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
           set -o pipefail
-          if ! flutter build apk --release --dart-define=DEMO=true 2>&1 | tee build.log; then
-            # Surface the real error as annotations (readable from the API)
+          URL="$API_BASE_URL"
+          if [ -z "$URL" ] && [ -n "$DOMAIN" ]; then URL="https://$DOMAIN"; fi
+          if [ -z "$URL" ] && [[ "$VPS_HOST" =~ ^[0-9.]+$ ]]; then URL="https://${VPS_HOST//./-}.sslip.io"; fi
+          if [ -n "$URL" ]; then ARGS="--dart-define=API_BASE_URL=$URL"; NAME=ivora-ai.apk; echo "::notice::Live APK for $URL"
+          else ARGS="--dart-define=DEMO=true"; NAME=ivora-ai-demo.apk; echo "::notice::No server configured, building demo APK"; fi
+          if ! flutter build apk --release $ARGS 2>&1 | tee build.log; then
             grep -nE "error|Error|FAILURE|What went wrong|Exception|e: " build.log | tail -40 | while IFS= read -r l; do echo "::error::$l"; done
             tail -30 build.log | tr '\n' '|' | sed 's/^/::error title=tail::/'; echo
             exit 1
           fi
           mkdir -p ../out
-          cp build/app/outputs/flutter-apk/app-release.apk ../out/ivora-ai-demo.apk
-
-      - name: Build live APK
-        if: ${{ vars.API_BASE_URL != '' }}
-        run: |
-          flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
-          cp build/app/outputs/flutter-apk/app-release.apk ../out/ivora-ai-live.apk
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/$NAME
 
       - uses: actions/upload-artifact@v4
         with:

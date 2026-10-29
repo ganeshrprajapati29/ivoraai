@@ -1,0 +1,99 @@
+name: Deploy backend to VPS
+
+# Uploads backend/ + deploy/ to the VPS and (re)starts Ivora with Docker.
+# Needs these repo secrets (Settings → Secrets and variables → Actions → Secrets):
+#   VPS_HOST, VPS_USER (usually root), VPS_PASSWORD or VPS_SSH_KEY, VPS_PORT (optional, default 22)
+#   OPENAI_API_KEY, SIMLI_API_KEY, SIMLI_FACE_ID, APITXT_API_KEY, APITXT_SEND_URL
+#   DOMAIN (optional — without it, <server-ip>.sslip.io is used)
+#   APITXT_METHOD (optional, GET/POST), OTP_DEV_MODE (optional, "true" only for testing)
+on:
+  push:
+    branches: [ivora-v2]
+    paths: ['backend/**', 'deploy/**', '.github/workflows/deploy-vps.yml']
+  workflow_dispatch:
+
+concurrency: deploy-vps
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          missing=""
+          for v in VPS_HOST OPENAI_API_KEY SIMLI_API_KEY SIMLI_FACE_ID; do [ -z "${!v}" ] && missing="$missing $v"; done
+          if [ -z "$VPS_PASSWORD" ] && [ -z "$VPS_SSH_KEY" ]; then missing="$missing VPS_PASSWORD/VPS_SSH_KEY"; fi
+          if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SIMLI_API_KEY: ${{ secrets.SIMLI_API_KEY }}
+          SIMLI_FACE_ID: ${{ secrets.SIMLI_FACE_ID }}
+
+      - name: Prepare SSH
+        run: |
+          sudo apt-get install -y -qq sshpass >/dev/null
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          PORT=${VPS_PORT:-22}
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          if [ -n "$VPS_SSH_KEY" ]; then
+            printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_vps && chmod 600 ~/.ssh/id_vps
+            echo "SSH=ssh -p $PORT -i $HOME/.ssh/id_vps -o BatchMode=yes" >> $GITHUB_ENV
+          else
+            echo "SSH=sshpass -e ssh -p $PORT -o PreferredAuthentications=password -o PubkeyAuthentication=no" >> $GITHUB_ENV
+          fi
+          echo "TARGET=${VPS_USER:-root}@$VPS_HOST" >> $GITHUB_ENV
+
+      - name: Write backend .env (from secrets)
+        run: |
+          umask 077
+          {
+            echo "DOMAIN=${DOMAIN}"
+            echo "OPENAI_API_KEY=${OPENAI_API_KEY}"
+            echo "SIMLI_API_KEY=${SIMLI_API_KEY}"
+            echo "SIMLI_FACE_ID=${SIMLI_FACE_ID}"
+            echo "APITXT_API_KEY=${APITXT_API_KEY}"
+            echo "APITXT_SEND_URL=${APITXT_SEND_URL}"
+            echo "APITXT_METHOD=${APITXT_METHOD:-GET}"
+            echo "OTP_DEV_MODE=${OTP_DEV_MODE:-false}"
+          } > backend/.env
+        env:
+          DOMAIN: ${{ secrets.DOMAIN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SIMLI_API_KEY: ${{ secrets.SIMLI_API_KEY }}
+          SIMLI_FACE_ID: ${{ secrets.SIMLI_FACE_ID }}
+          APITXT_API_KEY: ${{ secrets.APITXT_API_KEY }}
+          APITXT_SEND_URL: ${{ secrets.APITXT_SEND_URL }}
+          APITXT_METHOD: ${{ secrets.APITXT_METHOD }}
+          OTP_DEV_MODE: ${{ secrets.OTP_DEV_MODE }}
+
+      - name: Upload code to VPS
+        env:
+          SSHPASS: ${{ secrets.VPS_PASSWORD }}
+        run: |
+          tar czf - --exclude=node_modules backend deploy | $SSH "$TARGET" \
+            'mkdir -p /opt/ivora && cd /opt/ivora && rm -rf backend.new deploy.new && mkdir backend.new deploy.new &&
+             tar xzf - --transform "s,^backend,backend.new," --transform "s,^deploy,deploy.new," &&
+             rm -rf backend deploy && mv backend.new backend && mv deploy.new deploy'
+
+      - name: Install / update and start
+        env:
+          SSHPASS: ${{ secrets.VPS_PASSWORD }}
+        run: |
+          $SSH "$TARGET" 'cd /opt/ivora && IVORA_REWRITE_ENV=0 bash deploy/install.sh' | tee deploy.log
+          URL=$(grep -oE 'IVORA_URL=\S+' deploy.log | cut -d= -f2 || true)
+          if [ -n "$URL" ]; then echo "::notice title=Ivora backend live::$URL"; fi
+
+      - name: Smoke test
+        run: |
+          URL=$(grep -oE 'IVORA_URL=\S+' deploy.log | cut -d= -f2)
+          curl -fsS "$URL/health"
+          curl -fsS "$URL/api/scenarios" | head -c 200; echo
