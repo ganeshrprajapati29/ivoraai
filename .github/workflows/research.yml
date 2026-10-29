@@ -40,6 +40,17 @@ jobs:
               for (const l of links) if (/^https:\/\/(www\.)?apitxt\.(com|in)\//.test(l) && /api|doc|developer|otp|whatsapp|integration|reference|guide/i.test(l) && !seen.has(l)) queue.push(l.split('#')[0]);
             } catch (e) { out.push(`\n\n######## ${u}\nERROR ${e.message}`); }
           }
+          // Open the Developer Hub OTP + WhatsApp cards (they are buttons, not links)
+          for (const label of ['OTP', 'WhatsApp Template', 'Error Codes']) {
+            try {
+              await page.goto('https://apitxt.com/developer', { waitUntil: 'networkidle', timeout: 45000 });
+              await page.getByText(label, { exact: true }).first().click({ timeout: 10000 });
+              await page.waitForTimeout(3000);
+              const text = await page.evaluate(() => document.body.innerText);
+              const code = await page.evaluate(() => [...document.querySelectorAll('pre, code')].map((e) => e.innerText).join('\n---\n'));
+              out.push(`\n\n######## DEV:${label} ${page.url()}\n${text}\n\n#### CODE BLOCKS\n${code}`);
+            } catch (e) { out.push(`\n\n######## DEV:${label}\nERROR ${e.message}`); }
+          }
           // Scan JS bundles for API endpoints
           const scripts = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean));
           const ep = new Set();
