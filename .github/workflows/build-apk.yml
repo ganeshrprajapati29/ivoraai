@@ -1,0 +1,57 @@
+name: Build Android APK
+
+# Runs on every push to main, or manually from the Actions tab.
+# Always builds the DEMO apk (works without a server).
+# Also builds the LIVE apk when the repo variable API_BASE_URL is set
+# (Settings → Secrets and variables → Actions → Variables → API_BASE_URL = https://your-backend.onrender.com).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android/iOS project files + permissions
+        run: bash setup_platforms.sh
+
+      - name: App icon
+        run: dart run flutter_launcher_icons
+
+      - name: Static check
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build demo APK
+        run: |
+          flutter build apk --release --dart-define=DEMO=true
+          mkdir -p ../out
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/ivora-ai-demo.apk
+
+      - name: Build live APK
+        if: ${{ vars.API_BASE_URL != '' }}
+        run: |
+          flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/ivora-ai-live.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ivora-ai-apk
+          path: out/*.apk
+          retention-days: 30

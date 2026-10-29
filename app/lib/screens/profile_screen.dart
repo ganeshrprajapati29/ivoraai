@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../config.dart';
+import '../services/app_state.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'paywall_screen.dart';
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  static const _levels = {
+    'beginner': 'Beginner',
+    'elementary': 'Elementary',
+    'intermediate': 'Intermediate',
+    'advanced': 'Advanced',
+  };
+
+  Future<void> _pick(BuildContext context, String title, Map<String, String> options, String current, String field,
+      {bool numeric = false}) async {
+    final s = context.read<AppState>();
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+            child: Text(title, style: Theme.of(c).textTheme.titleLarge),
+          ),
+          ...options.entries.map((e) => ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                title: Text(e.value),
+                trailing: current == e.key ? const Icon(Icons.check_rounded, color: IvoraColors.blue) : null,
+                onTap: () => Navigator.pop(c, e.key),
+              )),
+          const SizedBox(height: 12),
+        ]),
+      ),
+    );
+    if (v == null) return;
+    try {
+      await s.updateProfile({field: numeric ? int.parse(v) : v});
+    } catch (e) {
+      if (context.mounted) showSnack(context, '$e');
+    }
+  }
+
+  Future<void> _editName(BuildContext context) async {
+    final s = context.read<AppState>();
+    final ctrl = TextEditingController(text: s.user?.name ?? '');
+    final v = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Your name'),
+        content: TextField(controller: ctrl, autofocus: true, textCapitalization: TextCapitalization.words),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (v != null && v.length >= 2) await s.updateProfile({'name': v});
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text('Your profile, progress and call history will be deleted for good.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep account')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete', style: TextStyle(color: IvoraColors.red))),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      try {
+        await context.read<AppState>().deleteAccount();
+      } catch (e) {
+        if (context.mounted) showSnack(context, '$e');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final u = s.user!;
+    final t = Theme.of(context).textTheme;
+    return SafeArea(
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 28), children: [
+        Row(children: [
+          Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: IvoraColors.brandDiagonal),
+            child: Text((u.firstName.isEmpty ? '?' : u.firstName[0]).toUpperCase(),
+                style: t.headlineMedium?.copyWith(color: Colors.white)),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(u.name ?? '', style: t.titleLarge),
+              Text('+${u.phone}', style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
+            ]),
+          ),
+          IconButton(onPressed: () => _editName(context), icon: const Icon(Icons.edit_outlined, color: IvoraColors.slate)),
+        ]),
+        const SizedBox(height: 22),
+        if (!u.isPremium)
+          Container(
+            decoration: BoxDecoration(gradient: IvoraColors.brand, borderRadius: BorderRadius.circular(20)),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaywallScreen())),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Ivora Premium', style: t.titleLarge?.copyWith(color: Colors.white)),
+                        Text('Talk up to 60 minutes every day', style: t.bodyMedium?.copyWith(color: Colors.white)),
+                      ]),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: Colors.white),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 18),
+        Text('Learning', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
+        _row(context, 'English level', _levels[u.level] ?? u.level,
+            () => _pick(context, 'Your English level', _levels, u.level, 'level')),
+        _row(context, 'Explain mistakes in', u.nativeLanguage, () => _pick(
+            context,
+            'Explain mistakes in',
+            {for (final l in ['Hindi', 'Marathi', 'Bengali', 'Tamil', 'Telugu', 'Gujarati', 'Punjabi', 'Kannada', 'Malayalam', 'Urdu']) l: l},
+            u.nativeLanguage,
+            'nativeLanguage')),
+        _row(context, 'Daily goal', '${u.dailyGoalMinutes} min', () => _pick(
+            context,
+            'Daily goal',
+            {for (final m in [5, 10, 15, 20, 30]) '$m': '$m minutes'},
+            '${u.dailyGoalMinutes}',
+            'dailyGoalMinutes',
+            numeric: true)),
+        _row(context, 'Main goal', u.goal, null),
+        const SizedBox(height: 22),
+        Text('Account', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
+        _row(context, 'Log out', '', () => s.logout()),
+        _row(context, 'Delete account', '', () => _deleteAccount(context), danger: true),
+        const SizedBox(height: 30),
+        const Center(child: IvoraWordmark(width: 110)),
+        const SizedBox(height: 8),
+        Center(
+          child: Text('Version 1.0${AppConfig.demo ? ' (demo)' : ''}  ·  Ivora is an AI tutor', style: t.bodySmall),
+        ),
+      ]),
+    );
+  }
+
+  Widget _row(BuildContext context, String title, String value, VoidCallback? onTap, {bool danger = false}) {
+    final t = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: IvoraColors.line))),
+        child: Row(children: [
+          Expanded(child: Text(title, style: t.titleMedium?.copyWith(color: danger ? IvoraColors.red : IvoraColors.ink))),
+          if (value.isNotEmpty) Text(value, style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
+          if (onTap != null && !danger) const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
+        ]),
+      ),
+    );
+  }
+}

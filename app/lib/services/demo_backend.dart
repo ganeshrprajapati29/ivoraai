@@ -1,0 +1,191 @@
+import 'dart:math';
+import 'api.dart';
+
+/// In-memory fake of the Ivora backend, used when the app is built with DEMO=true.
+/// Lets you show the full app flow to a client before the server is live.
+class DemoBackend {
+  static final DemoBackend instance = DemoBackend._();
+  DemoBackend._();
+
+  static const demoOtp = '123456';
+  final _rand = Random();
+
+  Map<String, dynamic>? _user;
+  int _usedSeconds = 0;
+  final List<Map<String, dynamic>> _calls = [];
+
+  static const scenarios = [
+    {'id': 'free_talk', 'title': 'Free talk', 'subtitle': 'Chat about anything with Ivora', 'emoji': '💬', 'level': 'all'},
+    {'id': 'introduce_yourself', 'title': 'Introduce yourself', 'subtitle': 'Name, family, work, hobbies', 'emoji': '👋', 'level': 'beginner'},
+    {'id': 'job_interview', 'title': 'Job interview', 'subtitle': 'HR round and common questions', 'emoji': '💼', 'level': 'intermediate'},
+    {'id': 'office_meeting', 'title': 'Office meeting', 'subtitle': 'Updates, opinions, polite disagreement', 'emoji': '🏢', 'level': 'intermediate'},
+    {'id': 'shopping', 'title': 'Shopping', 'subtitle': 'Prices, sizes, returns', 'emoji': '🛍️', 'level': 'beginner'},
+    {'id': 'restaurant', 'title': 'At a restaurant', 'subtitle': 'Order food, ask for the bill', 'emoji': '🍽️', 'level': 'beginner'},
+    {'id': 'travel_airport', 'title': 'Airport and travel', 'subtitle': 'Check-in, immigration, directions', 'emoji': '✈️', 'level': 'elementary'},
+    {'id': 'phone_call', 'title': 'Customer care call', 'subtitle': 'Explain a problem clearly', 'emoji': '📞', 'level': 'intermediate'},
+    {'id': 'debate', 'title': 'Opinion and debate', 'subtitle': 'Agree, disagree, give reasons', 'emoji': '🎯', 'level': 'advanced'},
+  ];
+
+  Map<String, dynamic> _usage() =>
+      {'usedSeconds': _usedSeconds, 'limitSeconds': 600, 'remainingSeconds': max(0, 600 - _usedSeconds)};
+
+  Future<Map<String, dynamic>> handle(String method, String path, Map<String, dynamic>? body) async {
+    await Future.delayed(Duration(milliseconds: 350 + _rand.nextInt(400)));
+    final b = body ?? {};
+
+    if (path == '/api/scenarios') return {'scenarios': scenarios};
+
+    if (path == '/api/auth/send-otp') {
+      final p = '${b['phone'] ?? ''}'.replaceAll(RegExp(r'\D'), '');
+      if (p.length < 6) throw ApiException('Please enter a valid mobile number', 400);
+      return {'ok': true, 'resendIn': 30, 'expiresIn': 300};
+    }
+    if (path == '/api/auth/verify-otp') {
+      if ('${b['otp']}' != demoOtp) throw ApiException('Wrong OTP. In demo mode the code is $demoOtp', 400);
+      final isNew = _user == null;
+      _user ??= {
+        'id': 'demo',
+        'phone': '${b['countryCode'] ?? '91'}${'${b['phone']}'.replaceAll(RegExp(r'\D'), '')}',
+        'name': null,
+        'nativeLanguage': 'Hindi',
+        'level': 'beginner',
+        'goal': 'Daily conversation',
+        'interests': <String>[],
+        'dailyGoalMinutes': 10,
+        'onboarded': false,
+        'plan': 'free',
+        'xp': 0,
+        'streak': 0,
+        'bestStreak': 0,
+        'totalMinutes': 0,
+        'totalCalls': 0,
+      };
+      return {'token': 'demo-token', 'isNew': isNew, 'user': _user};
+    }
+
+    if (_user == null) throw ApiException('Login required', 401);
+
+    if (path == '/api/me' && method == 'GET') return {'user': _user, 'usage': _usage()};
+    if (path == '/api/me' && method == 'PATCH') {
+      for (final k in ['name', 'nativeLanguage', 'level', 'goal', 'interests', 'dailyGoalMinutes', 'onboarded']) {
+        if (b.containsKey(k)) _user![k] = b[k];
+      }
+      return {'user': _user, 'usage': _usage()};
+    }
+    if (path == '/api/me' && method == 'DELETE') {
+      _user = null;
+      _calls.clear();
+      _usedSeconds = 0;
+      return {'ok': true};
+    }
+
+    if (path == '/api/progress') {
+      final ended = _calls.reversed.toList();
+      int avg(String k) =>
+          ended.isEmpty ? 0 : (ended.map((c) => c['feedback'][k] as int).reduce((a, b) => a + b) / ended.length).round();
+      final now = DateTime.now();
+      final week = List.generate(7, (i) {
+        final d = now.subtract(Duration(days: 6 - i));
+        final key = d.toIso8601String().substring(0, 10);
+        final secs = _calls
+            .where((c) => (c['date'] as String).substring(0, 10) == key)
+            .fold<int>(0, (s, c) => s + (c['durationSeconds'] as int));
+        // Sample history for earlier days so the chart doesn't look empty in the demo
+        final sample = i < 6 ? [4, 9, 0, 12, 7, 10][i] : 0;
+        return {'day': key, 'minutes': (secs / 60).round() + sample};
+      });
+      return {
+        'user': _user,
+        'usage': _usage(),
+        'averages': {
+          'overall': avg('overallScore'),
+          'fluency': avg('fluencyScore'),
+          'grammar': avg('grammarScore'),
+          'vocabulary': avg('vocabularyScore'),
+        },
+        'week': week,
+        'history': ended
+            .map((c) => {
+                  'id': c['id'],
+                  'scenarioId': c['scenario']['id'],
+                  'date': c['date'],
+                  'minutes': max(1, ((c['durationSeconds'] as int) / 60).round()),
+                  'score': c['feedback']['overallScore'],
+                  'xp': c['xpEarned'],
+                })
+            .toList(),
+      };
+    }
+
+    if (path.startsWith('/api/calls/') && method == 'GET') {
+      final id = path.split('/').last;
+      final c = _calls.firstWhere((c) => c['id'] == id, orElse: () => {});
+      if (c.isEmpty) throw ApiException('Session not found', 404);
+      return {'call': c};
+    }
+
+    throw ApiException('Not available in demo', 404);
+  }
+
+  /// Called by the demo call screen when a practice call ends.
+  Map<String, dynamic> finishDemoCall(String scenarioId, int durationSeconds, List<Map<String, String>> transcript) {
+    final sc = scenarios.firstWhere((s) => s['id'] == scenarioId, orElse: () => scenarios.first);
+    final overall = 62 + _rand.nextInt(20);
+    final xp = (durationSeconds / 60 * 10).round() + overall ~/ 10;
+    final Map<String, dynamic> call = {
+      'id': 'demo${_calls.length + 1}',
+      'scenario': {'id': sc['id'], 'title': sc['title'], 'emoji': sc['emoji']},
+      'date': DateTime.now().toIso8601String(),
+      'durationSeconds': durationSeconds,
+      'xpEarned': xp,
+      'transcript': transcript,
+      'feedback': {
+        'overallScore': overall,
+        'fluencyScore': overall - 4 + _rand.nextInt(8),
+        'grammarScore': overall - 8 + _rand.nextInt(8),
+        'vocabularyScore': overall - 2 + _rand.nextInt(8),
+        'confidenceScore': overall + _rand.nextInt(10),
+        'summary':
+            'Nice work! You answered every question and kept the conversation going. Focus on past tense verbs and you will sound much more natural.',
+        'summaryNative':
+            'बहुत अच्छा! आपने हर सवाल का जवाब दिया और बातचीत जारी रखी। Past tense वाले verbs पर ध्यान दें, आपकी English और natural लगेगी।',
+        'corrections': [
+          {
+            'original': 'Yesterday I go to market with my friend.',
+            'corrected': 'Yesterday I went to the market with my friend.',
+            'explanation': '"Yesterday" बीते हुए समय की बात है, इसलिए "go" की जगह past tense "went" आएगा।'
+          },
+          {
+            'original': 'I am working here since two years.',
+            'corrected': 'I have been working here for two years.',
+            'explanation': 'समय की अवधि (duration) के लिए "for" और "have been + ing" का इस्तेमाल करते हैं।'
+          },
+          {
+            'original': 'He don\'t like cricket.',
+            'corrected': 'He doesn\'t like cricket.',
+            'explanation': 'He / She / It के साथ "does not" (doesn\'t) आता है।'
+          },
+        ],
+        'newWords': [
+          {'word': 'Grab a bite', 'meaning': 'जल्दी से कुछ खा लेना', 'example': 'Let\'s grab a bite before the meeting.'},
+          {'word': 'Hectic', 'meaning': 'बहुत व्यस्त', 'example': 'My day was really hectic.'},
+          {'word': 'Look forward to', 'meaning': 'किसी चीज़ का इंतज़ार करना', 'example': 'I look forward to our next call.'},
+        ],
+        'tips': [
+          'Use full sentences instead of one-word answers.',
+          'Pause and think in English before you reply — it\'s okay to take a second.',
+          'Try one new word from today in your next call.',
+        ],
+      },
+    };
+    _calls.add(call);
+    _usedSeconds += durationSeconds;
+    final u = _user!;
+    u['xp'] = (u['xp'] as int) + xp;
+    u['totalCalls'] = (u['totalCalls'] as int) + 1;
+    u['totalMinutes'] = (u['totalMinutes'] as int) + max(1, (durationSeconds / 60).round());
+    if ((u['streak'] as int) == 0) u['streak'] = 1;
+    u['bestStreak'] = max(u['bestStreak'] as int, u['streak'] as int);
+    return call;
+  }
+}

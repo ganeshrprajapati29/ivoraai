@@ -1,0 +1,51 @@
+# One-click backend deploy on Render (https://render.com → New → Blueprint → pick this repo).
+# Render will ask for every value marked sync: false.
+services:
+  - type: web
+    name: ivora-ai-backend
+    runtime: node
+    rootDir: backend
+    plan: free   # free sleeps when idle (first request ~1 min). Use "starter" for launch.
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 30d
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_REALTIME_MODEL
+        value: gpt-realtime
+      - key: OPENAI_REALTIME_VOICE
+        value: marin
+      - key: OPENAI_TRANSCRIBE_MODEL
+        value: gpt-4o-mini-transcribe
+      - key: OPENAI_FEEDBACK_MODEL
+        value: gpt-4o-mini
+      - key: SIMLI_API_KEY
+        sync: false
+      - key: SIMLI_FACE_ID
+        sync: false
+      - key: APITXT_SEND_URL
+        sync: false
+      - key: APITXT_API_KEY
+        sync: false
+      - key: APITXT_METHOD
+        value: GET
+      - key: OTP_DEV_MODE
+        value: "false"
+      - key: FREE_DAILY_MINUTES
+        value: "5"
+      - key: PREMIUM_DAILY_MINUTES
+        value: "60"
+      - key: MAX_CALL_SECONDS
+        value: "900"

@@ -1,0 +1,48 @@
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const { config, assertConfig } = require('./config');
+const { connectDb } = require('./db');
+const authRoutes = require('./routes/auth');
+const { router: userRoutes } = require('./routes/user');
+const callRoutes = require('./routes/calls');
+
+assertConfig();
+
+const app = express();
+app.set('trust proxy', 1); // behind nginx / load balancer
+app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/health', (req, res) => res.json({ ok: true, name: 'ivora-ai', time: new Date().toISOString() }));
+
+// The live avatar call page that the app opens in a WebView
+app.get('/call', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, '..', 'public', 'call.html'));
+});
+app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+
+app.use('/api/auth', authRoutes);
+app.use('/api', callRoutes); // has the public /api/scenarios, so it goes before the auth-only user routes
+app.use('/api', userRoutes);
+
+app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error('[error]', err);
+  res.status(err.status || 500).json({ error: err.expose ? err.message : 'Something went wrong. Please try again.' });
+});
+
+if (require.main === module) {
+  connectDb()
+    .then(() => app.listen(config.port, () => console.log(`[server] Ivora AI backend on :${config.port}`)))
+    .catch((e) => {
+      console.error('[db] connection failed', e.message);
+      process.exit(1);
+    });
+}
+
+module.exports = app;

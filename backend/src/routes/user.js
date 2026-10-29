@@ -1,0 +1,102 @@
+const express = require('express');
+const { requireAuth } = require('../middleware/auth');
+const { asyncH, istDay } = require('../utils');
+const { config } = require('../config');
+const User = require('../models/User');
+const CallSession = require('../models/CallSession');
+
+const router = express.Router();
+router.use(requireAuth);
+
+function todayUsage(user) {
+  const today = istDay();
+  const usedSeconds = user.usage?.day === today ? user.usage.seconds : 0;
+  const limitMinutes = user.isPremium() ? config.plans.premiumDailyMinutes : config.plans.freeDailyMinutes;
+  return { usedSeconds, limitSeconds: limitMinutes * 60, remainingSeconds: Math.max(0, limitMinutes * 60 - usedSeconds) };
+}
+
+// GET /api/me
+router.get(
+  '/me',
+  asyncH(async (req, res) => {
+    res.json({ user: req.user.toPublic(), usage: todayUsage(req.user) });
+  })
+);
+
+const LEVELS = ['beginner', 'elementary', 'intermediate', 'advanced'];
+
+// PATCH /api/me  — onboarding + profile edits
+router.patch(
+  '/me',
+  asyncH(async (req, res) => {
+    const u = req.user;
+    const b = req.body || {};
+    if (typeof b.name === 'string') u.name = b.name.trim().slice(0, 60);
+    if (typeof b.nativeLanguage === 'string') u.nativeLanguage = b.nativeLanguage.slice(0, 30);
+    if (LEVELS.includes(b.level)) u.level = b.level;
+    if (typeof b.goal === 'string') u.goal = b.goal.slice(0, 80);
+    if (Array.isArray(b.interests)) u.interests = b.interests.map(String).slice(0, 10);
+    if ([5, 10, 15, 20, 30].includes(Number(b.dailyGoalMinutes))) u.dailyGoalMinutes = Number(b.dailyGoalMinutes);
+    if (b.onboarded === true) u.onboarded = true;
+    await u.save();
+    res.json({ user: u.toPublic(), usage: todayUsage(u) });
+  })
+);
+
+// DELETE /api/me — account deletion (required by Play Store policy)
+router.delete(
+  '/me',
+  asyncH(async (req, res) => {
+    await CallSession.deleteMany({ user: req.user._id });
+    await User.deleteOne({ _id: req.user._id });
+    res.json({ ok: true });
+  })
+);
+
+// GET /api/progress — stats for the progress screen
+router.get(
+  '/progress',
+  asyncH(async (req, res) => {
+    const calls = await CallSession.find({ user: req.user._id, status: 'ended', 'feedback.overallScore': { $exists: true } })
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .select('scenarioId createdAt durationSeconds feedback.overallScore feedback.fluencyScore feedback.grammarScore feedback.vocabularyScore xpEarned')
+      .lean();
+
+    const avg = (k) => (calls.length ? Math.round(calls.reduce((s, c) => s + (c.feedback?.[k] || 0), 0) / calls.length) : 0);
+
+    // Minutes practised per day for the last 7 IST days
+    const since = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+    const recent = await CallSession.find({ user: req.user._id, status: 'ended', createdAt: { $gte: since } })
+      .select('createdAt durationSeconds')
+      .lean();
+    const week = [];
+    for (let i = 6; i >= 0; i--) {
+      const day = istDay(new Date(Date.now() - i * 24 * 3600 * 1000));
+      const secs = recent.filter((c) => istDay(c.createdAt) === day).reduce((s, c) => s + c.durationSeconds, 0);
+      week.push({ day, minutes: Math.round(secs / 60) });
+    }
+
+    res.json({
+      user: req.user.toPublic(),
+      usage: todayUsage(req.user),
+      averages: {
+        overall: avg('overallScore'),
+        fluency: avg('fluencyScore'),
+        grammar: avg('grammarScore'),
+        vocabulary: avg('vocabularyScore'),
+      },
+      week,
+      history: calls.map((c) => ({
+        id: c._id,
+        scenarioId: c.scenarioId,
+        date: c.createdAt,
+        minutes: Math.max(1, Math.round(c.durationSeconds / 60)),
+        score: c.feedback?.overallScore || 0,
+        xp: c.xpEarned,
+      })),
+    });
+  })
+);
+
+module.exports = { router, todayUsage };

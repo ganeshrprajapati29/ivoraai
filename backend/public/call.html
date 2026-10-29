@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Ivora Call</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #ffffff;
+    --navy: #141632;
+    --violet: #8b1cff;
+    --violet-2: #5b6bff;
+    --cyan: #22c8ff;
+    --mint: #19b37d;
+    --coral: #f0445a;
+    --text: #141632;
+    --muted: #6b6f8e;
+    --glass: rgba(255, 255, 255, 0.82);
+    --glass-border: rgba(20, 22, 50, 0.08);
+    --brand: linear-gradient(90deg, #22c8ff, #5b6bff 45%, #8b1cff);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text); font-family: 'Lexend', system-ui, sans-serif; overflow: hidden; }
+
+  .stage { position: fixed; inset: 0; display: grid; place-items: center;
+    background: linear-gradient(180deg, #eff4ff 0%, #ffffff 70%); }
+  video#avatar { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; }
+  video#avatar.live { opacity: 1; }
+  .shade-top, .shade-bottom { position: fixed; left: 0; right: 0; pointer-events: none; }
+  .shade-top { top: 0; height: 120px; background: linear-gradient(to bottom, rgba(255,255,255,.85), transparent); }
+  .shade-bottom { bottom: 0; height: 300px; background: linear-gradient(to top, rgba(255,255,255,.95), rgba(255,255,255,.6) 55%, transparent); }
+
+  header { position: fixed; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 14px) 16px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .who .dot { width: 10px; height: 10px; border-radius: 50%; background: #777; flex: none; box-shadow: 0 0 0 4px rgba(255,255,255,.06); }
+  .who .dot.on { background: var(--mint); box-shadow: 0 0 0 4px rgba(61,220,151,.18); }
+  .who .name { font-weight: 700; font-size: 17px; }
+  .who .topic { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .timer { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; padding: 7px 12px; border-radius: 999px;
+    background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .timer.low { color: #b26a00; border-color: rgba(245,165,36,.5); }
+
+  .speaking-ring { position: fixed; top: calc(env(safe-area-inset-top) + 62px); left: 50%; transform: translateX(-50%);
+    font-size: 12px; color: var(--muted); padding: 5px 12px; border-radius: 999px; background: var(--glass);
+    border: 1px solid var(--glass-border); opacity: 0; transition: opacity .25s; }
+  .speaking-ring.show { opacity: 1; }
+
+  .captions { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 128px);
+    display: flex; flex-direction: column; gap: 8px; }
+  .cap { max-width: 92%; padding: 10px 14px; border-radius: 16px; font-size: 15.5px; line-height: 1.4;
+    background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    animation: rise .25s ease; }
+  .cap.tutor { align-self: flex-start; border-bottom-left-radius: 6px; }
+  .cap { box-shadow: 0 4px 14px rgba(20,22,50,.06); }
+  .cap.user { align-self: flex-end; border-bottom-right-radius: 6px; background: var(--brand); color: #fff; border-color: transparent; }
+  .cap.user .lbl { color: rgba(255,255,255,.8); }
+  .cap .lbl { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+  .captions.hidden { display: none; }
+  @keyframes rise { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .controls { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 28px);
+    display: flex; justify-content: center; align-items: center; gap: 22px; }
+  .btn { width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--glass-border); background: var(--glass);
+    color: var(--text); display: grid; place-items: center; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    cursor: pointer; transition: transform .12s ease, background .2s; }
+  .btn:active { transform: scale(.94); }
+  .btn svg { width: 26px; height: 26px; }
+  .btn.off { background: var(--navy); color: #fff; }
+  .btn { box-shadow: 0 6px 18px rgba(20,22,50,.08); }
+  .btn.end { width: 72px; height: 72px; background: var(--coral); border-color: transparent; color: #fff; }
+  .btn.end svg { width: 30px; height: 30px; }
+
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 32px;
+    background: linear-gradient(180deg, #eff4ff 0%, #ffffff 70%); transition: opacity .5s; z-index: 5; }
+  .overlay.hide { opacity: 0; pointer-events: none; }
+  .orb { width: 120px; height: 120px; border-radius: 50%; margin: 0 auto 22px;
+    background: conic-gradient(from 0deg, var(--cyan), var(--violet-2), var(--violet), var(--cyan));
+    filter: blur(.5px); animation: spin 2.4s linear infinite; position: relative; }
+  .orb::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #fff url('/static/icon_a.png') center/58% no-repeat; }
+  .overlay:not(.error) .orb { animation: none; } .overlay:not(.error) .orb::before { content:''; position:absolute; inset:-6px; border-radius:50%; border:3px solid transparent; border-top-color: var(--violet-2); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; color: var(--navy); }
+  .overlay p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; max-width: 300px; }
+  .overlay .retry { margin-top: 22px; padding: 14px 26px; border-radius: 40px; border: 0; background: var(--brand); color: #fff;
+    font: 600 15px 'Lexend', sans-serif; display: none; }
+  .overlay.error .orb { animation: none; background: var(--coral); }
+  .overlay.error .retry { display: inline-block; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <video id="avatar" autoplay playsinline></video>
+    <audio id="avatarAudio" autoplay></audio>
+  </div>
+  <div class="shade-top"></div>
+  <div class="shade-bottom"></div>
+
+  <header>
+    <div class="who">
+      <span class="dot" id="liveDot"></span>
+      <div style="min-width:0">
+        <div class="name" id="tutorName">Ivora</div>
+        <div class="topic" id="topic">AI English Coach</div>
+      </div>
+    </div>
+    <div class="timer" id="timer">00:00</div>
+  </header>
+  <div class="speaking-ring" id="listening">Listening…</div>
+
+  <div class="captions" id="captions"></div>
+
+  <div class="controls">
+    <button class="btn" id="micBtn" aria-label="Mute microphone">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <button class="btn end" id="endBtn" aria-label="End call">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-2.6 0-5.1.5-7.4 1.5-.8.3-1.3 1.1-1.3 2v2.2c0 .8.8 1.4 1.6 1.1l3-1c.6-.2 1-.8 1-1.4v-1.6c2-.6 4.2-.6 6.2 0v1.6c0 .6.4 1.2 1 1.4l3 1c.8.3 1.6-.3 1.6-1.1v-2.2c0-.9-.5-1.7-1.3-2C17.1 9.5 14.6 9 12 9z"/></svg>
+    </button>
+    <button class="btn" id="ccBtn" aria-label="Toggle captions">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/></svg>
+    </button>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div>
+      <div class="orb"></div>
+      <h2 id="ovTitle">Connecting to Ivora…</h2>
+      <p id="ovText">Setting up your face-to-face English session.</p>
+      <button class="retry" id="retryBtn">Go back</button>
+    </div>
+  </div>
+
+<script type="module">
+// Pin a tested version in production, e.g. simli-client@x.y.z
+const SIMLI_CLIENT_URL = 'https://cdn.jsdelivr.net/npm/simli-client/+esm';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.hash.slice(1));
+const JWT = params.get('token');
+const SCENARIO = params.get('scenario') || 'free_talk';
+const API = location.origin;
+
+const state = { simli: null, pc: null, dc: null, mic: null, callId: null, startedAt: 0, allowed: 0,
+  transcript: [], ending: false, muted: false, tick: null, liveTutorEl: null, liveTutorText: '' };
+
+// ---------- Bridge to the Flutter app ----------
+function toApp(msg) {
+  const send = () => window.flutter_inappwebview.callHandler('ivora', msg);
+  if (window.flutter_inappwebview?.callHandler) return send();
+  window.addEventListener('flutterInAppWebViewPlatformReady', send, { once: true });
+  // Fallback when opened in a normal browser (testing)
+  setTimeout(() => { if (!window.flutter_inappwebview) console.log('[toApp]', msg); }, 500);
+}
+
+function showError(title, text) {
+  const ov = $('overlay');
+  ov.classList.remove('hide');
+  ov.classList.add('error');
+  $('ovTitle').textContent = title;
+  $('ovText').textContent = text;
+}
+
+async function api(path, body) {
+  const res = await fetch(API + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + JWT },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || 'Request failed'); e.code = data.code; e.status = res.status; throw e; }
+  return data;
+}
+
+// ---------- Captions ----------
+function addCaption(role, text) {
+  const box = $('captions');
+  const el = document.createElement('div');
+  el.className = 'cap ' + role;
+  el.innerHTML = `<span class="lbl">${role === 'user' ? 'You' : 'Ivora'}</span><span class="t"></span>`;
+  el.querySelector('.t').textContent = text;
+  box.appendChild(el);
+  while (box.children.length > 3) box.removeChild(box.firstChild);
+  return el;
+}
+
+// ---------- Timer ----------
+function fmt(s) { s = Math.max(0, s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function startTimer() {
+  state.startedAt = Date.now();
+  state.tick = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
+    const left = state.allowed - elapsed;
+    $('timer').textContent = fmt(elapsed);
+    $('timer').classList.toggle('low', left <= 30);
+    if (left === 30) addCaption('tutor', '30 seconds left in this session.');
+    if (left <= 0) endCall('time_up');
+  }, 1000);
+}
+
+// ---------- OpenAI Realtime events ----------
+function onRealtimeEvent(ev) {
+  switch (ev.type) {
+    case 'input_audio_buffer.speech_started':
+      // Learner started talking: stop the avatar immediately (barge-in)
+      try { state.simli?.ClearBuffer(); } catch {}
+      $('listening').classList.add('show');
+      break;
+    case 'input_audio_buffer.speech_stopped':
+      $('listening').classList.remove('show');
+      break;
+    case 'conversation.item.input_audio_transcription.completed':
+      if (ev.transcript?.trim()) {
+        state.transcript.push({ role: 'user', text: ev.transcript.trim() });
+        addCaption('user', ev.transcript.trim());
+      }
+      break;
+    case 'response.output_audio_transcript.delta':
+    case 'response.audio_transcript.delta':
+      if (!state.liveTutorEl) { state.liveTutorText = ''; state.liveTutorEl = addCaption('tutor', ''); }
+      state.liveTutorText += ev.delta || '';
+      state.liveTutorEl.querySelector('.t').textContent = state.liveTutorText;
+      break;
+    case 'response.output_audio_transcript.done':
+    case 'response.audio_transcript.done': {
+      const text = (ev.transcript || state.liveTutorText || '').trim();
+      if (text) state.transcript.push({ role: 'tutor', text });
+      if (state.liveTutorEl) state.liveTutorEl.querySelector('.t').textContent = text;
+      state.liveTutorEl = null; state.liveTutorText = '';
+      break;
+    }
+    case 'error':
+      console.warn('[realtime error]', ev.error);
+      break;
+  }
+}
+
+// ---------- Start ----------
+async function start() {
+  if (!JWT) return showError('Not signed in', 'Please login again from the app.');
+
+  let session;
+  try {
+    session = await api('/api/calls/start', { scenarioId: SCENARIO });
+  } catch (e) {
+    if (e.code === 'LIMIT_REACHED') { toApp({ type: 'limit', message: e.message }); return showError('Daily limit reached', e.message); }
+    if (e.status === 401) { toApp({ type: 'auth' }); return showError('Session expired', 'Please login again.'); }
+    return showError('Could not connect', e.message);
+  }
+  state.callId = session.callId;
+  state.allowed = session.allowedSeconds;
+  $('tutorName').textContent = session.tutorName || 'Ivora';
+  $('topic').textContent = `${session.scenario.emoji} ${session.scenario.title}`;
+
+  try {
+    // 1) Microphone
+    state.mic = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+
+    // 2) Avatar face (Simli)
+    const { SimliClient, LogLevel } = await import(SIMLI_CLIENT_URL);
+    state.simli = new SimliClient(session.simli.sessionToken, $('avatar'), $('avatarAudio'), null, LogLevel.ERROR, 'livekit');
+    state.simli.on('stop', () => endCall('avatar_stopped'));
+    state.simli.on('error', (d) => { console.warn('[simli]', d); if (!state.ending) showError('Avatar disconnected', 'Please try again.'); });
+    await state.simli.start();
+    $('avatar').classList.add('live');
+    $('liveDot').classList.add('on');
+
+    // 3) Brain + voice (OpenAI Realtime over WebRTC)
+    const pc = new RTCPeerConnection();
+    state.pc = pc;
+    pc.ontrack = (e) => {
+      // Keep the remote stream alive (Chrome only pipes WebRTC audio to WebAudio when it's attached),
+      // but muted — the learner hears the voice through the avatar instead, in sync with the lips.
+      const sink = new Audio(); sink.muted = true; sink.srcObject = e.streams[0]; sink.play().catch(() => {});
+      state.simli.listenToMediastreamTrack(e.track);
+    };
+    pc.addTrack(state.mic.getAudioTracks()[0], state.mic);
+    const dc = pc.createDataChannel('oai-events');
+    state.dc = dc;
+    dc.addEventListener('message', (m) => { try { onRealtimeEvent(JSON.parse(m.data)); } catch {} });
+    dc.addEventListener('open', () => dc.send(JSON.stringify({ type: 'response.create' }))); // Ivora greets first
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    const sdpRes = await fetch('https://api.openai.com/v1/realtime/calls', {
+      method: 'POST',
+      body: offer.sdp,
+      headers: { Authorization: 'Bearer ' + session.openai.clientSecret, 'Content-Type': 'application/sdp' },
+    });
+    if (!sdpRes.ok) throw new Error('Voice connection failed (' + sdpRes.status + ')');
+    await pc.setRemoteDescription({ type: 'answer', sdp: await sdpRes.text() });
+    pc.addEventListener('connectionstatechange', () => {
+      if (['failed', 'disconnected'].includes(pc.connectionState) && !state.ending) endCall('network');
+    });
+
+    $('overlay').classList.add('hide');
+    startTimer();
+    toApp({ type: 'started', callId: state.callId });
+  } catch (e) {
+    console.error(e);
+    const micDenied = e?.name === 'NotAllowedError';
+    await cleanup();
+    showError(micDenied ? 'Microphone blocked' : 'Could not connect',
+      micDenied ? 'Please allow microphone access for Ivora AI in settings.' : 'Check your internet and try again.');
+    toApp({ type: 'error', message: e?.message || 'connect_failed' });
+  }
+}
+
+async function cleanup() {
+  clearInterval(state.tick);
+  try { state.dc?.close(); } catch {}
+  try { state.pc?.close(); } catch {}
+  try { state.mic?.getTracks().forEach((t) => t.stop()); } catch {}
+  try { await state.simli?.stop(); } catch {}
+}
+
+async function endCall(reason = 'user') {
+  if (state.ending) return;
+  state.ending = true;
+  const durationSeconds = state.startedAt ? Math.round((Date.now() - state.startedAt) / 1000) : 0;
+  if (state.liveTutorText.trim()) state.transcript.push({ role: 'tutor', text: state.liveTutorText.trim() });
+  await cleanup();
+
+  const ov = $('overlay');
+  ov.classList.remove('hide', 'error');
+  $('ovTitle').textContent = 'Great session! 🎉';
+  $('ovText').textContent = 'Ivora is preparing your feedback…';
+
+  if (!state.callId) return toApp({ type: 'closed' });
+  try {
+    await api(`/api/calls/${state.callId}/end`, { transcript: state.transcript, durationSeconds });
+  } catch (e) { console.warn('end failed', e); }
+  toApp({ type: 'ended', callId: state.callId, reason });
+}
+
+// ---------- Controls ----------
+$('micBtn').addEventListener('click', () => {
+  state.muted = !state.muted;
+  state.mic?.getAudioTracks().forEach((t) => (t.enabled = !state.muted));
+  $('micBtn').classList.toggle('off', state.muted);
+});
+$('ccBtn').addEventListener('click', () => {
+  $('captions').classList.toggle('hidden');
+  $('ccBtn').classList.toggle('off', $('captions').classList.contains('hidden'));
+});
+$('endBtn').addEventListener('click', () => endCall('user'));
+$('retryBtn').addEventListener('click', () => toApp({ type: 'closed' }));
+window.ivoraEndCall = () => endCall('back'); // called by the app on back press
+
+start();
+</script>
+</body>
+</html>
