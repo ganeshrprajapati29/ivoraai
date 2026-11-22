@@ -9,6 +9,9 @@ import '../services/app_state.dart';
 import 'certificates_screen.dart';
 import 'wallet_screen.dart';
 import 'notifications_screen.dart';
+import 'invite_screen.dart';
+import 'vocab_screen.dart';
+import 'leaderboard_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -35,6 +38,12 @@ class _HomeShellState extends State<HomeShell> {
         nav.push(MaterialPageRoute(builder: (_) => const WalletScreen()));
       case 'notifications':
         nav.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+      case 'invite':
+        nav.push(MaterialPageRoute(builder: (_) => const InviteScreen()));
+      case 'vocab':
+        nav.push(MaterialPageRoute(builder: (_) => const VocabScreen()));
+      case 'leaderboard':
+        nav.push(MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
       default:
         break;
     }
@@ -52,7 +61,7 @@ class _HomeShellState extends State<HomeShell> {
     }
     return Scaffold(
       body: IndexedStack(index: _tab, children: [
-        HomeScreen(onOpenLearn: () => setState(() => _tab = 1)),
+        HomeScreen(onOpenLearn: () => setState(() => _tab = 1), onOpenProgress: () => setState(() => _tab = 2)),
         LearnScreen(key: ValueKey('learn${_tab == 1}')),
         ProgressScreen(key: ValueKey('progress${_tab == 2}')),
         const ProfileScreen(),
@@ -65,7 +74,10 @@ class _HomeShellState extends State<HomeShell> {
           indicatorColor: IvoraColors.mistDeep,
           height: 68,
           selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
+          onDestinationSelected: (i) {
+            setState(() => _tab = i);
+            if (i == 0) context.read<AppState>().refreshHome();
+          },
           destinations: const [
             NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded, color: IvoraColors.blue), label: 'Home'),
             NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school_rounded, color: IvoraColors.blue), label: 'Learn'),

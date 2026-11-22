@@ -12,6 +12,10 @@ class AppUser {
   final String tutorId;
   final bool notify;
   final DateTime? premiumUntil;
+  final String? city, referralCode;
+  final int weeklyXp, reminderHour, reminderMinute;
+  final String nextOpener;
+  final bool referred;
 
   AppUser.fromJson(Map<String, dynamic> j)
       : id = '${j['id']}',
@@ -36,7 +40,14 @@ class AppUser {
         wallet = _i(j['wallet']),
         tutorId = j['tutorId'] ?? 'ivora',
         notify = j['notify'] != false,
-        premiumUntil = DateTime.tryParse('${j['premiumUntil'] ?? ''}')?.toLocal();
+        premiumUntil = DateTime.tryParse('${j['premiumUntil'] ?? ''}')?.toLocal(),
+        city = j['city'],
+        referralCode = j['referralCode'],
+        weeklyXp = _i(j['weeklyXp']),
+        reminderHour = j['reminderHour'] == null ? 19 : _i(j['reminderHour']),
+        reminderMinute = _i(j['reminderMinute']),
+        nextOpener = j['nextOpener'] ?? '',
+        referred = j['referred'] == true;
 
   bool get isPremium => plan == 'premium';
   String get firstName => (name ?? '').trim().split(' ').first;
@@ -62,10 +73,11 @@ class Scenario {
 }
 
 class Correction {
-  final String original, corrected, explanation;
+  final String original, corrected, natural, explanation;
   Correction.fromJson(Map<String, dynamic> j)
       : original = j['original'] ?? '',
         corrected = j['corrected'] ?? '',
+        natural = j['natural'] ?? '',
         explanation = j['explanation'] ?? '';
 }
 
@@ -86,7 +98,8 @@ class Turn {
 
 class CallResult {
   final String id, scenarioTitle, scenarioEmoji;
-  final int durationSeconds, xpEarned;
+  final int durationSeconds, xpEarned, wordsSaved;
+  final String followUp;
   final int overall, fluency, grammar, vocabulary, confidence;
   final String summary, summaryNative;
   final List<Correction> corrections;
@@ -100,6 +113,8 @@ class CallResult {
         scenarioEmoji = j['scenario']?['emoji'] ?? '💬',
         durationSeconds = _i(j['durationSeconds']),
         xpEarned = _i(j['xpEarned']),
+        wordsSaved = _i(j['wordsSaved']),
+        followUp = j['feedback']?['followUp'] ?? '',
         overall = _i(j['feedback']?['overallScore']),
         fluency = _i(j['feedback']?['fluencyScore']),
         grammar = _i(j['feedback']?['grammarScore']),
@@ -132,8 +147,15 @@ class ProgressData {
   final Map<String, int> averages;
   final List<MapEntry<String, int>> week;
   final List<HistoryItem> history;
+  final Confidence? confidence;
+  final List<int> trend;
+  final int vocabTotal, vocabMastered;
   ProgressData.fromJson(Map<String, dynamic> j)
-      : averages = ((j['averages'] as Map?) ?? {}).map((k, v) => MapEntry('$k', _i(v))),
+      : confidence = j['confidence'] == null ? null : Confidence.fromJson(j['confidence']),
+        trend = ((j['trend'] as List?) ?? []).map((e) => _i(e['score'])).toList(),
+        vocabTotal = _i(j['vocab']?['total']),
+        vocabMastered = _i(j['vocab']?['mastered']),
+        averages = ((j['averages'] as Map?) ?? {}).map((k, v) => MapEntry('$k', _i(v))),
         week = ((j['week'] as List?) ?? []).map((e) => MapEntry('${e['day']}', _i(e['minutes']))).toList(),
         history = ((j['history'] as List?) ?? []).map((e) => HistoryItem.fromJson(e)).toList();
 }
@@ -141,10 +163,12 @@ class ProgressData {
 // ---------------- Learning ----------------
 
 class LessonNode {
-  final String id, title, emoji, goal, status;
+  final String id, title, emoji, goal, status, place, grammar;
   final int bestScore;
   LessonNode.fromJson(Map<String, dynamic> j)
       : id = j['id'],
+        place = j['place'] ?? j['title'] ?? '',
+        grammar = j['grammar'] ?? '',
         title = j['title'] ?? '',
         emoji = j['emoji'] ?? '📘',
         goal = j['goal'] ?? '',
@@ -155,7 +179,7 @@ class LessonNode {
 }
 
 class UnitNode {
-  final String id, title, emoji;
+  final String id, title, emoji, area;
   final int done, total;
   final String? certificateCode;
   final List<LessonNode> lessons;
@@ -163,6 +187,7 @@ class UnitNode {
       : id = j['id'],
         title = j['title'] ?? '',
         emoji = j['emoji'] ?? '📗',
+        area = j['area'] ?? j['title'] ?? '',
         done = _i(j['done']),
         total = _i(j['total']),
         certificateCode = j['certificate']?['code'],
@@ -182,9 +207,10 @@ class LevelNode {
 }
 
 class NextLesson {
-  final String id, title, emoji, unitTitle, levelTitle;
+  final String id, title, emoji, unitTitle, levelTitle, place;
   NextLesson.fromJson(Map<String, dynamic> j)
       : id = j['id'],
+        place = j['place'] ?? '',
         title = j['title'] ?? '',
         emoji = j['emoji'] ?? '📘',
         unitTitle = j['unitTitle'] ?? '',
@@ -320,4 +346,128 @@ class Plan {
 String rupees(int paise) {
   final r = paise / 100;
   return r == r.roundToDouble() ? '₹${r.toStringAsFixed(0)}' : '₹${r.toStringAsFixed(2)}';
+}
+
+
+// ---------------- Confidence, home, vocabulary, leaderboard, invite ----------------
+
+class Confidence {
+  final int score, index;
+  final String title, hint;
+  final String? nextTitle;
+  final int pointsToGo;
+  final List<String> levels;
+  Confidence.fromJson(Map<String, dynamic> j)
+      : score = _i(j['score']),
+        index = _i(j['index']),
+        title = j['title'] ?? 'Shy',
+        hint = j['hint'] ?? '',
+        nextTitle = j['next']?['title'],
+        pointsToGo = _i(j['next']?['pointsToGo']),
+        levels = j['levels'] is List ? _sl(j['levels']) : const ['Shy', 'Improving', 'Good', 'Strong', 'Super'];
+}
+
+class HomeTask {
+  final String type, id, title, subtitle, emoji;
+  final bool done;
+  HomeTask.fromJson(Map<String, dynamic> j)
+      : type = j['type'] ?? 'call',
+        id = '${j['id'] ?? ''}',
+        title = j['title'] ?? '',
+        subtitle = j['subtitle'] ?? '',
+        emoji = j['emoji'] ?? '✨',
+        done = j['done'] == true;
+}
+
+class WeekDay {
+  final DateTime day;
+  final int minutes;
+  final bool practised, today, future;
+  WeekDay.fromJson(Map<String, dynamic> j)
+      : day = DateTime.tryParse('${j['day']}') ?? DateTime.now(),
+        minutes = _i(j['minutes']),
+        practised = j['practised'] == true,
+        today = j['today'] == true,
+        future = j['future'] == true;
+}
+
+class HomeData {
+  final String opener;
+  final Confidence? confidence;
+  final int? todayScore;
+  final List<WeekDay> week;
+  final int weekPractised, vocabDue, vocabTotal;
+  final List<HomeTask> tasks;
+  final NextLesson? next;
+  HomeData.fromJson(Map<String, dynamic> j)
+      : opener = j['opener'] ?? '',
+        confidence = j['confidence'] == null ? null : Confidence.fromJson(j['confidence']),
+        todayScore = j['todayScore'] == null ? null : _i(j['todayScore']),
+        week = ((j['week'] as List?) ?? []).map((e) => WeekDay.fromJson(e)).toList(),
+        weekPractised = _i(j['weekPractised']),
+        vocabDue = _i(j['vocab']?['due']),
+        vocabTotal = _i(j['vocab']?['total']),
+        tasks = ((j['tasks'] as List?) ?? []).map((e) => HomeTask.fromJson(e)).toList(),
+        next = j['next'] == null ? null : NextLesson.fromJson(j['next']);
+}
+
+class VocabItem {
+  final String id, word, meaning, example, source, sourceTitle;
+  final int box;
+  final bool mastered, due;
+  VocabItem.fromJson(Map<String, dynamic> j)
+      : id = '${j['id']}',
+        word = j['word'] ?? '',
+        meaning = j['meaning'] ?? '',
+        example = j['example'] ?? '',
+        source = j['source'] ?? 'call',
+        sourceTitle = j['sourceTitle'] ?? '',
+        box = _i(j['box']),
+        mastered = j['mastered'] == true,
+        due = j['due'] == true;
+}
+
+class LeaderRow {
+  final int rank, xp;
+  final String name, city;
+  final String? photoUrl;
+  final bool me;
+  LeaderRow.fromJson(Map<String, dynamic> j)
+      : rank = _i(j['rank']),
+        xp = _i(j['xp']),
+        name = j['name'] ?? 'Learner',
+        city = j['city'] ?? '',
+        photoUrl = j['photoUrl'],
+        me = j['me'] == true;
+}
+
+class Leaderboard {
+  final String scope;
+  final String? city;
+  final int daysLeft, total, myXp;
+  final int? myRank;
+  final List<LeaderRow> rows;
+  Leaderboard.fromJson(Map<String, dynamic> j)
+      : scope = j['scope'] ?? 'india',
+        city = j['city'],
+        daysLeft = _i(j['daysLeft']),
+        total = _i(j['total']),
+        myXp = _i(j['me']?['xp']),
+        myRank = j['me']?['rank'] == null ? null : _i(j['me']['rank']),
+        rows = ((j['rows'] as List?) ?? []).map((e) => LeaderRow.fromJson(e)).toList();
+}
+
+class ReferralInfo {
+  final String code, message;
+  final int friendBonus, inviterBonus, joined, rewarded, earned;
+  final bool canApply;
+  ReferralInfo.fromJson(Map<String, dynamic> j)
+      : code = j['code'] ?? '',
+        message = j['message'] ?? '',
+        friendBonus = _i(j['friendBonus']),
+        inviterBonus = _i(j['inviterBonus']),
+        joined = _i(j['joined']),
+        rewarded = _i(j['rewarded']),
+        earned = _i(j['earned']),
+        canApply = j['canApply'] == true;
 }

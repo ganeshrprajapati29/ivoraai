@@ -12,9 +12,13 @@ import '../widgets/common.dart';
 import 'demo_call_screen.dart';
 import 'feedback_screen.dart';
 import 'paywall_screen.dart';
+import 'plan_screen.dart';
 
 /// Opens a live face-to-face call with the chosen AI tutor (Simli face + OpenAI voice in the /call page).
 Future<void> startCall(BuildContext context, Scenario? scenario) => _start(context, scenarioId: scenario?.id ?? 'free_talk');
+
+/// Role-play by scenario id (e.g. "job_interview").
+Future<void> startScenarioCall(BuildContext context, String scenarioId) => _start(context, scenarioId: scenarioId);
 
 /// A guided video lesson: the tutor teaches the lesson's phrases and grammar face to face.
 Future<void> startLessonCall(BuildContext context, String lessonId) => _start(context, scenarioId: 'lesson', lessonId: lessonId);
@@ -42,7 +46,7 @@ Future<void> _start(BuildContext context,
   }
   await IvoraVoice.instance.stop();
   if (!context.mounted) return;
-  Navigator.push(
+  await Navigator.push(
     context,
     MaterialPageRoute(
       builder: (_) => AppConfig.demo
@@ -99,7 +103,7 @@ class _CallScreenState extends State<CallScreen> {
           final st = context.read<AppState>();
           st.refreshMe().catchError((_) {});
           st.refreshUnread();
-          nav.popUntil((r) => r.isFirst);
+          nav.pushReplacement(MaterialPageRoute(builder: (_) => const PlanScreen()));
         }
         break;
       case 'limit':

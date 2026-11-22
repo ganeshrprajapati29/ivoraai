@@ -1,3 +1,4 @@
+const { providerError } = require('./providers');
 const { config } = require('../config');
 
 /** Creates a Simli Compose session token (POST /compose/token). The API key never leaves the server. */
@@ -15,9 +16,9 @@ async function createSimliSessionToken({ maxSessionLength, faceId }) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.session_token) {
-    console.error('[simli] token error', res.status, JSON.stringify(data).slice(0, 500));
-    throw new Error('Could not start avatar session');
+    throw providerError('simli', res.status, data);
   }
+  require('./providers').markOk('simli');
   return data.session_token;
 }
 

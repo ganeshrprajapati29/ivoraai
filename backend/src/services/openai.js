@@ -1,3 +1,4 @@
+const { providerError, markOk } = require('./providers');
 const { config } = require('../config');
 
 const LEVEL_STYLE = {
@@ -153,8 +154,7 @@ async function createRealtimeClientSecret({ user, scenario, safetyId, extra = {}
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.value) {
-    console.error('[openai] client secret error', res.status, JSON.stringify(data).slice(0, 500));
-    throw new Error('Could not start AI voice session');
+    throw providerError('openai', res.status, data);
   }
   return { value: data.value, expiresAt: data.expires_at, model: config.openai.realtimeModel };
 }
@@ -212,8 +212,7 @@ Give at most 6 corrections (most important first) and 5 newWords. Be fair: short
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error('[openai] feedback error', res.status, JSON.stringify(data).slice(0, 500));
-    throw new Error('Feedback generation failed');
+    throw providerError('openai', res.status, data);
   }
 
   let fb = {};

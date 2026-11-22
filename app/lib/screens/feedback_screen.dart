@@ -6,6 +6,8 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
 import '../services/voice.dart';
+import '../widgets/progress_widgets.dart';
+import 'vocab_screen.dart';
 
 class FeedbackScreen extends StatefulWidget {
   final String callId;
@@ -16,6 +18,8 @@ class FeedbackScreen extends StatefulWidget {
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
   CallResult? _r;
+  Confidence? _confidence;
+  final Set<int> _practising = {};
   String? _error;
   bool _native = false;
   bool _transcript = false;
@@ -31,7 +35,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       final j = await context.read<AppState>().api.get('/api/calls/${widget.callId}');
       if (!mounted) return;
       final r = CallResult.fromJson(j['call']);
-      setState(() => _r = r);
+      setState(() {
+        _r = r;
+        if (j['confidence'] != null) _confidence = Confidence.fromJson(j['confidence']);
+      });
+      context.read<AppState>().refreshHome();
       if (r.summary.isNotEmpty) IvoraVoice.instance.say(r.summary);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -75,6 +83,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _bar('Grammar', r.grammar),
         _bar('Vocabulary', r.vocabulary),
         _bar('Confidence', r.confidence),
+        if (_confidence != null) ...[
+          const SizedBox(height: 14),
+          Panel(child: ConfidenceMeter(c: _confidence!)),
+        ],
 
         if (r.summary.isNotEmpty) ...[
           const SizedBox(height: 22),
@@ -103,11 +115,25 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         ],
 
         if (r.corrections.isNotEmpty) ...[
-          _heading('Say it better', '${r.corrections.length} fixes from this call'),
-          ...r.corrections.map(_correction),
+          _heading('Say it better', '${r.corrections.length} fixes from this call — tap 🔊 to hear, 🎙 to practise'),
+          ...r.corrections.asMap().entries.map((e) => _correction(e.value, e.key)),
         ],
         if (r.newWords.isNotEmpty) ...[
           _heading('Words to keep', 'Try one in your next call'),
+          if (r.wordsSaved > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Panel(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen())),
+                child: Row(children: [
+                  const Icon(Icons.bookmark_added_rounded, color: IvoraColors.blue),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('${r.wordsSaved} new word${r.wordsSaved == 1 ? '' : 's'} saved to My words', style: t.bodyMedium)),
+                  const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
+                ]),
+              ),
+            ),
           ...r.newWords.map(_word),
         ],
         if (r.tips.isNotEmpty) ...[
@@ -123,6 +149,21 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   Expanded(child: Text(tip, style: t.bodyLarge)),
                 ]),
               )),
+        ],
+        if (r.followUp.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Panel(
+            child: Row(children: [
+              const Text('💬', style: TextStyle(fontSize: 22)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Next call, your tutor will ask', style: t.bodySmall),
+                  Text('“${r.followUp}”', style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
+                ]),
+              ),
+            ]),
+          ),
         ],
         if (r.transcript.isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -164,29 +205,64 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         ]),
       );
 
-  Widget _correction(Correction c) {
+  Widget _correction(Correction c, int i) {
     final t = Theme.of(context).textTheme;
+    final natural = c.natural.trim();
+    final showNatural = natural.isNotEmpty && natural.toLowerCase() != c.corrected.trim().toLowerCase();
+    final practising = _practising.contains(i);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: IvoraColors.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-          child: Text(c.original,
-              style: t.bodyLarge?.copyWith(color: IvoraColors.slate, decoration: TextDecoration.lineThrough, decorationColor: IvoraColors.red)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(padding: EdgeInsets.only(top: 2, right: 8), child: Text('You said', style: TextStyle(fontSize: 11.5, color: IvoraColors.slate))),
+            Expanded(
+              child: Text(c.original,
+                  style: t.bodyLarge?.copyWith(color: IvoraColors.slate, decoration: TextDecoration.lineThrough, decorationColor: IvoraColors.red)),
+            ),
+          ]),
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 14),
           decoration: const BoxDecoration(
             color: IvoraColors.mist,
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(17)),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(c.corrected, style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w600, color: IvoraColors.ink)),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Padding(padding: EdgeInsets.only(top: 3, right: 8), child: Icon(Icons.check_circle_rounded, size: 18, color: IvoraColors.green)),
+              Expanded(child: Text(c.corrected, style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w600, color: IvoraColors.ink))),
+              SayButton(c.corrected, size: 34),
+            ]),
+            if (showNatural) ...[
+              const SizedBox(height: 10),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Padding(padding: EdgeInsets.only(top: 1, right: 8), child: Text('✨', style: TextStyle(fontSize: 15))),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('More natural', style: TextStyle(fontSize: 11.5, color: IvoraColors.violet, fontWeight: FontWeight.w600)),
+                    Text(natural, style: t.bodyLarge?.copyWith(color: IvoraColors.ink)),
+                  ]),
+                ),
+                SayButton(natural, size: 34),
+              ]),
+            ],
             if (c.explanation.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(c.explanation, style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
             ],
+            const SizedBox(height: 8),
+            if (practising)
+              SpeakCheck(expected: showNatural ? natural : c.corrected)
+            else
+              TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                onPressed: () => setState(() => _practising.add(i)),
+                icon: const Icon(Icons.mic_rounded, size: 18),
+                label: const Text('Practise saying it'),
+              ),
           ]),
         ),
       ]),

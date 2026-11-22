@@ -6,6 +6,9 @@ import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'feedback_screen.dart';
+import 'leaderboard_screen.dart';
+import 'vocab_screen.dart';
+import '../widgets/progress_widgets.dart';
 
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
@@ -15,6 +18,7 @@ class ProgressScreen extends StatefulWidget {
 
 class _ProgressScreenState extends State<ProgressScreen> {
   ProgressData? _p;
+  Leaderboard? _board;
   String? _error;
 
   @override
@@ -25,8 +29,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   Future<void> _load() async {
     try {
-      final j = await context.read<AppState>().api.get('/api/progress');
+      final api = context.read<AppState>().api;
+      final hasCity = context.read<AppState>().user?.city != null;
+      final j = await api.get('/api/progress');
       if (mounted) setState(() => _p = ProgressData.fromJson(j));
+      final b = await api.get('/api/leaderboard?scope=${hasCity ? 'city' : 'india'}');
+      if (mounted) setState(() => _board = Leaderboard.fromJson(b));
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
@@ -59,6 +67,29 @@ class _ProgressScreenState extends State<ProgressScreen> {
               child: Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator()),
             )
           else ...[
+            if (p.confidence != null) ...[
+              Panel(child: ConfidenceMeter(c: p.confidence!)),
+              const SizedBox(height: 14),
+            ],
+            if (_board != null) ...[
+              _boardCard(_board!),
+              const SizedBox(height: 14),
+            ],
+            Panel(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen())),
+              child: Row(children: [
+                const Text('📚', style: TextStyle(fontSize: 26)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('My words', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    Text('${p.vocabTotal} saved · ${p.vocabMastered} mastered', style: t.bodySmall),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
+              ]),
+            ),
+            const SizedBox(height: 14),
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('This week', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
@@ -76,6 +107,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
               ScoreRing(score: p.averages['grammar'] ?? 0, size: 88, label: 'grammar', color: IvoraColors.blue),
               ScoreRing(score: p.averages['vocabulary'] ?? 0, size: 88, label: 'vocabulary', color: IvoraColors.violet),
             ]),
+            if (p.trend.length >= 2) ...[
+              const SizedBox(height: 26),
+              Text('Your score over time', style: t.titleLarge),
+              Text('Last ${p.trend.length} calls', style: t.bodySmall),
+              const SizedBox(height: 12),
+              SizedBox(height: 120, child: TrendLine(values: p.trend)),
+            ],
             const SizedBox(height: 30),
             Text('Past calls', style: t.titleLarge),
             const SizedBox(height: 6),
@@ -106,6 +144,40 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ],
         ]),
       ),
+    );
+  }
+
+  Widget _boardCard(Leaderboard b) {
+    final t = Theme.of(context).textTheme;
+    return Panel(
+      onTap: () async {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
+        _load();
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text('🏆', style: TextStyle(fontSize: 22)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(b.scope == 'city' && b.city != null ? 'This week in ${b.city}' : 'This week in India',
+                style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          ),
+          Text(b.myRank == null ? 'Not ranked' : '#${b.myRank}',
+              style: t.titleMedium?.copyWith(color: IvoraColors.blue, fontWeight: FontWeight.w600)),
+          const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
+        ]),
+        const SizedBox(height: 10),
+        ...b.rows.take(3).map((r) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(children: [
+                SizedBox(width: 26, child: Text(['🥇', '🥈', '🥉'][r.rank - 1])),
+                Expanded(child: Text(r.me ? '${r.name} (you)' : r.name, style: t.bodyMedium)),
+                Text('${r.xp} XP', style: t.bodySmall),
+              ]),
+            )),
+        if (b.rows.isEmpty) Text('Earn XP this week to top the board!', style: t.bodySmall),
+        Text('${b.daysLeft} day${b.daysLeft == 1 ? '' : 's'} left · resets Monday', style: t.bodySmall),
+      ]),
     );
   }
 

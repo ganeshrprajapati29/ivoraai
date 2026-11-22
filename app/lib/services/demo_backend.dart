@@ -67,7 +67,7 @@ class DemoBackend {
 
     if (path == '/api/me' && method == 'GET') return {'user': _user, 'usage': _usage()};
     if (path == '/api/me' && method == 'PATCH') {
-      for (final k in ['name', 'nativeLanguage', 'level', 'goal', 'interests', 'dailyGoalMinutes', 'onboarded']) {
+      for (final k in ['name', 'nativeLanguage', 'level', 'goal', 'interests', 'dailyGoalMinutes', 'onboarded', 'city', 'reminderHour', 'reminderMinute', 'tutorId', 'notify']) {
         if (b.containsKey(k)) _user![k] = b[k];
       }
       return {'user': _user, 'usage': _usage()};
@@ -124,6 +124,53 @@ class DemoBackend {
       return {'call': c};
     }
 
+    if (path == '/api/home') {
+      final today = DateTime.now();
+      final monday = today.subtract(Duration(days: today.weekday - 1));
+      return {
+        'user': _user,
+        'usage': _usage(),
+        'opener': 'What did you do this weekend?',
+        'confidence': {'score': 42, 'index': 1, 'title': 'Improving', 'hint': 'Answer with 2–3 sentences instead of one word.', 'next': {'title': 'Good', 'pointsToGo': 8}},
+        'week': List.generate(7, (i) {
+          final d = monday.add(Duration(days: i));
+          return {'day': d.toIso8601String().substring(0, 10), 'minutes': 0, 'practised': i < today.weekday - 1 && i.isEven, 'today': i == today.weekday - 1, 'future': i > today.weekday - 1};
+        }),
+        'weekPractised': 2,
+        'vocab': {'due': 3, 'total': 12},
+        'tasks': [
+          {'type': 'call', 'id': 'free_talk', 'title': 'Talk with Ivora', 'subtitle': '${(_usedSeconds / 60).floor()} of 10 min today', 'emoji': '🎥', 'done': false},
+          {'type': 'roleplay', 'id': 'job_interview', 'title': 'Role-play: Job interview', 'subtitle': 'Answer common HR questions', 'emoji': '💼', 'done': false},
+        ],
+      };
+    }
+    if (path.startsWith('/api/vocab') && method == 'GET') {
+      return {
+        'items': [
+          {'id': 'v1', 'word': 'Hectic', 'meaning': 'बहुत व्यस्त', 'example': 'My day was really hectic.', 'source': 'call', 'sourceTitle': 'Free Talk', 'box': 1, 'due': true},
+          {'id': 'v2', 'word': 'Grab a bite', 'meaning': 'जल्दी से कुछ खा लेना', 'example': 'Let\'s grab a bite before the meeting.', 'source': 'call', 'sourceTitle': 'Free Talk', 'box': 0, 'due': true},
+          {'id': 'v3', 'word': 'Look forward to', 'meaning': 'इंतज़ार करना', 'example': 'I look forward to our next call.', 'source': 'lesson', 'sourceTitle': 'Making friends', 'box': 3, 'due': true},
+        ],
+        'due': 3,
+        'total': 3,
+        'mastered': 0,
+      };
+    }
+    if (path.startsWith('/api/vocab')) return {'ok': true, 'xpEarned': 2};
+    if (path.startsWith('/api/leaderboard')) {
+      return {
+        'scope': 'india', 'daysLeft': 3, 'total': 4, 'me': {'rank': 4, 'xp': _user!['xp']},
+        'rows': [
+          {'rank': 1, 'name': 'Priya S.', 'city': 'Delhi', 'xp': 920},
+          {'rank': 2, 'name': 'Aman K.', 'city': 'Pune', 'xp': 760},
+          {'rank': 3, 'name': 'Neha R.', 'city': 'Jaipur', 'xp': 610},
+          {'rank': 4, 'name': _user!['name'] ?? 'You', 'city': '', 'xp': _user!['xp'], 'me': true},
+        ],
+      };
+    }
+    if (path == '/api/referral') {
+      return {'code': 'IVDEMO42', 'friendBonus': 50, 'inviterBonus': 50, 'joined': 0, 'rewarded': 0, 'earned': 0, 'canApply': true, 'message': 'Join me on Ivora AI with code IVDEMO42'};
+    }
     throw ApiException('Not available in demo', 404);
   }
 

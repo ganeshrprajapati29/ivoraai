@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'plan_screen.dart';
 
 /// Ivora asks one question per screen, so setup feels like the start of a conversation.
 class OnboardingScreen extends StatefulWidget {
@@ -68,7 +69,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         'dailyGoalMinutes': _minutes,
         'onboarded': true,
       });
-      if (mounted && Navigator.of(context).canPop()) Navigator.of(context).popUntil((r) => r.isFirst);
+      if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const PlanScreen()));
     } catch (e) {
       if (mounted) showSnack(context, '$e');
     } finally {

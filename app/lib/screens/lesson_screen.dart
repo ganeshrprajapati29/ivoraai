@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
 import 'call_screen.dart';
 import 'certificates_screen.dart';
+import 'vocab_screen.dart';
 
 /// A guided lesson. Ivora walks the learner through: intro → phrases → grammar → quiz → result.
 class LessonScreen extends StatefulWidget {
@@ -408,6 +409,19 @@ class _LessonScreenState extends State<LessonScreen> {
           const SizedBox(height: 6),
           Text(passed ? '+${r['xpEarned']} XP earned' : 'Score 60% or more to unlock the next lesson.',
               textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: IvoraColors.slate)),
+          if (((r['wordsSaved'] as num?)?.toInt() ?? 0) > 0) ...[
+            const SizedBox(height: 16),
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen())),
+              child: Row(children: [
+                const Icon(Icons.bookmark_added_rounded, color: IvoraColors.blue),
+                const SizedBox(width: 10),
+                Expanded(child: Text('${r['wordsSaved']} phrases saved to My words for revision', style: t.bodyMedium)),
+                const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
+              ]),
+            ),
+          ],
           if (cert != null) ...[
             const SizedBox(height: 24),
             Container(

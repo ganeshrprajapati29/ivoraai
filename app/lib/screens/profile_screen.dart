@@ -12,6 +12,9 @@ import 'tutors_screen.dart';
 import '../models.dart';
 import '../services/notifications.dart';
 import 'package:image_picker/image_picker.dart';
+import 'invite_screen.dart';
+import 'leaderboard_screen.dart';
+import 'vocab_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -81,6 +84,20 @@ class ProfileScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) showSnack(context, '$e');
     }
+  }
+
+  Future<void> _pickReminder(BuildContext context) async {
+    final s = context.read<AppState>();
+    final u = s.user!;
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: u.reminderHour, minute: u.reminderMinute),
+      helpText: 'Daily reminder time',
+    );
+    if (t == null) return;
+    await s.updateProfile({'reminderHour': t.hour, 'reminderMinute': t.minute});
+    if (s.user?.notify ?? false) s.enableReminders();
+    if (context.mounted) showSnack(context, 'We\'ll remind you every day at ${t.format(context)}');
   }
 
   Future<void> _deleteAccount(BuildContext context) async {
@@ -195,10 +212,22 @@ class ProfileScreen extends StatelessWidget {
             'dailyGoalMinutes',
             numeric: true)),
         _row(context, 'Main goal', u.goal, null),
+        _row(context, 'My words', '',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen()))),
         _row(context, 'Certificates', '${u.certificates}',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CertificatesScreen()))),
         _row(context, 'Retake level test', '',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacementScreen()))),
+        const SizedBox(height: 22),
+        Text('Community', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
+        _row(context, 'Invite friends', 'Earn wallet money',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InviteScreen()))),
+        _row(context, 'Leaderboard', '',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaderboardScreen()))),
+        _row(context, 'City', u.city ?? 'Add', () async {
+          final c = await askCity(context);
+          if (c != null && context.mounted) await context.read<AppState>().updateProfile({'city': c});
+        }),
         const SizedBox(height: 22),
         Text('Account', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
         _row(context, 'Wallet', rupees(u.wallet),
@@ -214,12 +243,15 @@ class ProfileScreen extends StatelessWidget {
           onChanged: (v) async {
             await s.updateProfile({'notify': v});
             if (v) {
-              Notifications.instance.enable(s.api);
+              s.enableReminders();
             } else {
               Notifications.instance.disable();
             }
           },
         ),
+        if (u.notify)
+          _row(context, 'Reminder time', TimeOfDay(hour: u.reminderHour, minute: u.reminderMinute).format(context),
+              () => _pickReminder(context)),
         _row(context, 'Log out', '', () => s.logout()),
         _row(context, 'Delete account', '', () => _deleteAccount(context), danger: true),
         const SizedBox(height: 30),

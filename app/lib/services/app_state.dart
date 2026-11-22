@@ -42,7 +42,7 @@ class AppState extends ChangeNotifier {
       api.token = await _storage.read(key: _tokenKey);
       if (api.token != null) {
         await refreshMe();
-        if (user?.notify ?? true) Notifications.instance.enable(api);
+        if (user?.notify ?? true) enableReminders();
       }
     } catch (_) {
       // Offline or token invalid — user will see login
@@ -100,8 +100,22 @@ class AppState extends ChangeNotifier {
     user = AppUser.fromJson(r['user']);
     await refreshMe();
     loadTutors();
-    if (user?.notify ?? true) Notifications.instance.enable(api);
+    if (user?.notify ?? true) enableReminders();
     return r['isNew'] == true;
+  }
+
+  /// Schedules the phone's daily reminder at the learner's chosen time and registers for push.
+  Future<void> enableReminders() =>
+      Notifications.instance.enable(api, hour: user?.reminderHour ?? 19, minute: user?.reminderMinute ?? 0);
+
+  /// Home data (today's plan, confidence, week). Cached so tabs open instantly.
+  HomeData? home;
+  Future<void> refreshHome() async {
+    try {
+      final r = await api.get('/api/home');
+      home = HomeData.fromJson(r);
+      _apply(r);
+    } catch (_) {}
   }
 
   Future<void> updateProfile(Map<String, dynamic> data) async {
@@ -123,6 +137,7 @@ class AppState extends ChangeNotifier {
   Future<void> logout() async {
     api.token = null;
     user = null;
+    home = null;
     await _storage.delete(key: _tokenKey);
     notifyListeners();
   }

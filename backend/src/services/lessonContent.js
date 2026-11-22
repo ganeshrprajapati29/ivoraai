@@ -1,3 +1,4 @@
+const { providerError, markOk } = require('./providers');
 // Generates a lesson's teaching content + quiz with AI, once per (lesson, native language), then caches it.
 const mongoose = require('mongoose');
 const { config } = require('../config');
@@ -96,10 +97,15 @@ Keep it practical, culturally relatable for India, and exactly at the lesson's l
         signal: AbortSignal.timeout(60000),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(`openai ${res.status}: ${JSON.stringify(data).slice(0, 200)}`);
+      if (!res.ok) {
+        const pe = providerError('openai', res.status, data);
+        if (['no_credits', 'invalid_key'].includes(pe.reason)) throw Object.assign(pe, { fatal: true });
+        throw pe;
+      }
       return validate(JSON.parse(data.choices[0].message.content));
     } catch (e) {
       lastErr = e;
+      if (e.fatal) break;
     }
   }
   throw lastErr;

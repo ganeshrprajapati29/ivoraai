@@ -1,3 +1,4 @@
+const { providerError, markOk } = require('./providers');
 // Ivora's speaking voice (text-to-speech) and speech checking (speech-to-text + word matching).
 const crypto = require('crypto');
 const fs = require('fs');
@@ -31,9 +32,10 @@ async function speak(text, { slow = false } = {}) {
     signal: AbortSignal.timeout(30000),
   });
   if (!res.ok) {
-    console.error('[tts] error', res.status, (await res.text()).slice(0, 300));
-    throw new Error('Voice is not available right now');
+    const body = await res.json().catch(() => ({}));
+    throw providerError('openai', res.status, body);
   }
+  markOk('openai');
   const buf = Buffer.from(await res.arrayBuffer());
   const tmp = `${out}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, buf);

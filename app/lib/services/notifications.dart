@@ -66,7 +66,7 @@ class Notifications {
   }
 
   /// Asks for permission (Android 13+/iOS), schedules the daily reminder and registers for push.
-  Future<void> enable(Api api, {int hour = 19}) async {
+  Future<void> enable(Api api, {int hour = 19, int minute = 0}) async {
     await init();
     try {
       await _local
@@ -75,7 +75,7 @@ class Notifications {
       await _local
           .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
           ?.requestPermissions(alert: true, badge: true, sound: true);
-      await scheduleDaily(hour: hour);
+      await scheduleDaily(hour: hour, minute: minute);
     } catch (e) {
       debugPrint('reminder scheduling failed: $e');
     }
@@ -114,9 +114,10 @@ class Notifications {
     } catch (_) {}
   }
 
-  Future<void> scheduleDaily({int hour = 19}) async {
+  Future<void> scheduleDaily({int hour = 19, int minute = 0}) async {
+    await _local.cancel(7001);
     final now = tz.TZDateTime.now(tz.local);
-    var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour);
+    var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
     if (at.isBefore(now)) at = at.add(const Duration(days: 1));
     await _local.zonedSchedule(
       7001,
