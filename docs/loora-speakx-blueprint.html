@@ -1,0 +1,601 @@
+<title>Ivora App Blueprint</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: long-form research page; each section = prose column + phone mockups that wrap into a grid */
+:root{
+  --bg:#ffffff; --surface:#f4f6ff; --surface-2:#e9ecfb; --line:#e1e4f3;
+  --ink:#141632; --muted:#5e6385; --accent:#5b6bff; --violet:#8b1cff; --cyan:#1fb8ef;
+  --good:#12a26f; --warn:#c97a00; --bad:#e23b52;
+  --loora:#ff7a59; --speakx:#f2b100;
+  --display:"Lexend", "Segoe UI", system-ui, sans-serif;
+  --body:"Inter", "Segoe UI", system-ui, sans-serif;
+  --brand:linear-gradient(90deg,#22c8ff,#5b6bff 45%,#8b1cff);
+  /* phone mockups always show the app's white theme */
+  --p-bg:#ffffff; --p-ink:#141632; --p-muted:#6b6f8e; --p-mist:#f4f6ff; --p-line:#e3e6f5;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1024; --surface:#181a36; --surface-2:#22254a; --line:#2c2f55;
+  --ink:#eceeff; --muted:#a3a7cc; --accent:#8b97ff; --violet:#b47bff; --cyan:#5fd6ff;
+  --good:#3fd39a; --warn:#f2b54a; --bad:#ff6b7f; --loora:#ff9b80; --speakx:#ffcf4d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1024; --surface:#181a36; --surface-2:#22254a; --line:#2c2f55;
+  --ink:#eceeff; --muted:#a3a7cc; --accent:#8b97ff; --violet:#b47bff; --cyan:#5fd6ff;
+  --good:#3fd39a; --warn:#f2b54a; --bad:#ff6b7f; --loora:#ff9b80; --speakx:#ffcf4d; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+h1,h2,h3,h4{font-family:var(--display);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(2rem,5vw,3.4rem);font-weight:700;letter-spacing:-.03em}
+h2{font-size:clamp(1.5rem,3vw,2.1rem);font-weight:600;letter-spacing:-.02em}
+h3{font-size:1.2rem;font-weight:600}
+h4{font-size:1rem;font-weight:600}
+p{margin:0}
+.prose{max-width:68ch;display:grid;gap:.9rem;color:var(--ink)}
+.muted{color:var(--muted)}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* hero */
+.hero{margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 3.5rem);padding-bottom:3rem;border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;gap:1.4rem}
+.kicker{font-family:var(--display);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.hero h1 .grad{background:var(--brand);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-lede{font-size:1.15rem;max-width:62ch;color:var(--muted)}
+.vs{display:flex;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.9rem;background:var(--surface)}
+.dot{width:10px;height:10px;border-radius:50%}
+
+/* nav */
+.toc{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.toc .wrap{display:flex;gap:4px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
+.toc a{white-space:nowrap;text-decoration:none;color:var(--muted);font-size:.88rem;padding:6px 12px;border-radius:999px}
+.toc a:hover{background:var(--surface);color:var(--ink)}
+
+section{padding-block:3.5rem;border-bottom:1px solid var(--line)}
+section > .wrap{display:grid;gap:1.6rem}
+
+/* comparison table */
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:16px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:.93rem}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-family:var(--display);font-weight:600;background:var(--surface)}
+tbody th{font-weight:600;color:var(--muted);width:150px}
+tr:last-child td,tr:last-child th{border-bottom:0}
+td.iv{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:999px;border:1px solid var(--line);margin:2px 4px 2px 0}
+
+/* journey steps (real sequence → numbered) */
+.journey{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;counter-reset:step;list-style:none;padding:0;margin:0}
+.journey li{counter-increment:step;border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--bg);display:grid;gap:6px;min-width:0}
+.journey li::before{content:counter(step);font-family:var(--display);font-weight:600;font-size:.8rem;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--who,var(--accent))}
+.journey.loora{--who:var(--loora)} .journey.speakx{--who:var(--speakx)}
+.journey.speakx li::before{color:#1d1600}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+.box{border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:grid;gap:10px;min-width:0}
+.box ul{margin:0;padding-left:1.1rem;display:grid;gap:6px}
+
+/* pipeline diagram */
+.pipe{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.pipe .stage{flex:1 1 150px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface);display:grid;gap:4px;min-width:0}
+.pipe .stage b{font-family:var(--display);font-weight:600}
+.pipe .arrow{align-self:center;color:var(--muted);font-size:1.3rem}
+.lat{font-variant-numeric:tabular-nums;font-size:.82rem;color:var(--muted)}
+
+/* ---------- phone mockups ---------- */
+.screens{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:28px 22px}
+figure{margin:0;display:grid;gap:12px;align-content:start}
+figcaption{display:grid;gap:4px;font-size:.92rem}
+figcaption h4{font-size:1.02rem}
+.phone{width:100%;max-width:260px;aspect-ratio:9/18.5;margin:0 auto;border-radius:34px;padding:9px;background:#1c1e33;box-shadow:0 18px 40px -18px rgba(20,22,50,.45)}
+.scr{height:100%;border-radius:26px;background:var(--p-bg);color:var(--p-ink);overflow:hidden;display:flex;flex-direction:column;font-family:var(--display);font-size:11px;position:relative}
+.sb{height:22px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:9px;color:var(--p-muted);flex:none}
+.pad{padding:8px 14px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.t1{font-size:15px;font-weight:600;line-height:1.2;color:var(--p-ink)}
+.t2{font-size:12px;font-weight:600;color:var(--p-ink)}
+.tm{font-size:9.5px;color:var(--p-muted);line-height:1.35;font-family:var(--body)}
+.btn{border-radius:999px;padding:9px;text-align:center;color:#fff;font-weight:600;font-size:11px;background:linear-gradient(90deg,#22c8ff,#5b6bff 45%,#8b1cff)}
+.btn.ghost{background:#fff;color:var(--p-ink);border:1px solid var(--p-line)}
+.mist{background:var(--p-mist);border-radius:12px;padding:8px 10px}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+.av{width:34px;height:34px;border-radius:50%;flex:none;background:radial-gradient(circle at 50% 38%,#f0c7a6 0 32%,transparent 33%),radial-gradient(circle at 50% 110%,#5b6bff 0 48%,transparent 49%),linear-gradient(135deg,#22c8ff,#8b1cff);box-shadow:0 0 0 2px #fff,0 0 0 4px #8fa0ff}
+.av.big{width:86px;height:86px;margin:0 auto}
+.av.m{background:radial-gradient(circle at 50% 38%,#d9a07a 0 32%,transparent 33%),radial-gradient(circle at 50% 110%,#e0559b 0 48%,transparent 49%),linear-gradient(135deg,#ff9ac8,#8b1cff)}
+.av.a{background:radial-gradient(circle at 50% 38%,#c98e66 0 32%,transparent 33%),radial-gradient(circle at 50% 110%,#22a6d8 0 48%,transparent 49%),linear-gradient(135deg,#22c8ff,#2e5bff)}
+.av.k{background:radial-gradient(circle at 50% 38%,#b57a55 0 32%,transparent 33%),radial-gradient(circle at 50% 110%,#8b1cff 0 48%,transparent 49%),linear-gradient(135deg,#5b6bff,#c04cff)}
+.bub{background:var(--p-mist);border-radius:12px 12px 12px 4px;padding:7px 9px;font-family:var(--body);font-size:9.5px;line-height:1.35;max-width:88%}
+.bub.me{align-self:flex-end;border-radius:12px 12px 4px 12px;background:linear-gradient(90deg,#5b6bff,#8b1cff);color:#fff}
+.pill{display:inline-block;border-radius:999px;padding:3px 8px;font-size:9px;background:var(--p-mist);color:var(--p-ink)}
+.pill.on{background:#141632;color:#fff}
+.bar{height:6px;border-radius:6px;background:#e9ecfb;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#22c8ff,#8b1cff)}
+.ring{width:84px;height:84px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:conic-gradient(#12a26f 0 74%,#e9ecfb 0);position:relative}
+.ring::after{content:"";position:absolute;inset:8px;border-radius:50%;background:#fff}
+.ring b{position:relative;z-index:1;font-size:22px}
+.tabbar{display:flex;justify-content:space-around;padding:8px 6px 10px;border-top:1px solid var(--p-line);font-size:8.5px;color:var(--p-muted);flex:none}
+.tabbar span.on{color:#5b6bff;font-weight:600}
+.video{flex:1;background:linear-gradient(180deg,#e7efff,#fff);position:relative;display:grid;place-items:center}
+.face{width:120px;height:150px;border-radius:60px 60px 46px 46px;background:radial-gradient(ellipse at 50% 34%,#eebf9c 0 38%,transparent 39%),radial-gradient(ellipse at 50% 112%,#5b6bff 0 50%,transparent 51%),radial-gradient(ellipse at 50% 22%,#2a1b3d 0 46%,transparent 47%)}
+.callbar{display:flex;justify-content:center;gap:14px;padding:10px 0 14px}
+.cb{width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--p-line);display:grid;place-items:center;font-size:13px}
+.cb.end{background:#f0445a;color:#fff;border:0;width:40px;height:40px}
+.map{flex:1;border-radius:14px;background:
+  radial-gradient(circle at 20% 80%,#d7f5e8 0 18%,transparent 19%),
+  radial-gradient(circle at 80% 30%,#ffe8c2 0 16%,transparent 17%),
+  linear-gradient(135deg,#eef3ff,#f7f0ff);position:relative;overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.stop{position:absolute;display:grid;justify-items:center;gap:2px;font-size:8px;font-family:var(--body);transform:translate(-50%,-50%)}
+.stop i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:10px;background:#fff;border:2px solid #5b6bff}
+.stop.done i{background:linear-gradient(135deg,#22c8ff,#8b1cff);border:0;color:#fff}
+.stop.lock i{border-color:#cfd3ea;color:#a0a4c2}
+.word-ok{color:#12a26f;font-weight:600}.word-bad{color:#e23b52;font-weight:600;text-decoration:underline}
+.strike{text-decoration:line-through;color:#e23b52}
+.meter{display:flex;gap:3px}.meter i{flex:1;height:7px;border-radius:4px;background:#e9ecfb}.meter i.f{background:linear-gradient(90deg,#22c8ff,#8b1cff)}
+.planbox{border:1.5px solid var(--p-line);border-radius:12px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center}
+.planbox.sel{border-color:#5b6bff}
+.badge{font-size:8px;color:#fff;border-radius:999px;padding:1px 6px;background:linear-gradient(90deg,#22c8ff,#8b1cff)}
+.card-grad{border-radius:14px;padding:12px;color:#fff;background:linear-gradient(135deg,#22c8ff,#5b6bff 50%,#8b1cff)}
+.otp{display:flex;gap:5px}.otp i{flex:1;height:30px;border-radius:8px;background:var(--p-mist);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:600}
+.otp i.f{background:#fff;border:1.5px solid #5b6bff}
+
+/* fix list */
+.fixes{display:grid;gap:10px}
+.fix{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fix > div{padding:14px 16px;display:grid;gap:4px}
+.fix .prob{background:var(--surface)}
+.fix .lbl{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:620px){.fix{grid-template-columns:1fr}}
+
+/* design tokens */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sw{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sw span{display:block;height:64px}
+.sw div{padding:8px 12px;font-size:.85rem;display:grid}
+.sw code{font-size:.78rem;color:var(--muted)}
+.typescale{display:grid;gap:10px;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.typescale div{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.typescale small{font-size:.78rem;color:var(--muted);width:120px;font-variant-numeric:tabular-nums}
+
+.status{display:inline-block;font-size:.75rem;font-weight:600;border-radius:999px;padding:2px 9px}
+.s-done{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.s-next{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.s-later{background:var(--surface-2);color:var(--muted)}
+.road{display:grid;gap:8px}
+.road div{display:flex;gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:8px;flex-wrap:wrap}
+.road div > span:first-child{min-width:84px}
+
+.sources{font-size:.88rem;display:grid;gap:6px;padding-left:1.1rem;margin:0}
+footer{padding-block:2.5rem;color:var(--muted);font-size:.85rem}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="kicker">Research + design blueprint · Nov 2026</span>
+    <h1>Loora aur SpeakX kaise kaam karte hain — aur <span class="grad">Ivora</span> inse aage kaise jayega</h1>
+    <p class="hero-lede">Dono apps ka poora flow, unke peeche ki technology, users kya pasand karte hain aur kahan shikayat karte hain — phir Ivora ke har page ka user-friendly UI design, mockup ke saath.</p>
+    <div class="vs">
+      <span class="chip"><span class="dot" style="background:var(--loora)"></span>Loora — global, conversation-first, video tutor</span>
+      <span class="chip"><span class="dot" style="background:var(--speakx)"></span>SpeakX — India, Hindi-first, structured lessons</span>
+      <span class="chip"><span class="dot" style="background:var(--accent)"></span>Ivora — dono ki taakat ek app me</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#snapshot">Ek nazar me</a>
+    <a href="#loora">Loora ka flow</a>
+    <a href="#speakx">SpeakX ka flow</a>
+    <a href="#tech">Technology</a>
+    <a href="#gaps">Kamzoriyan → mauke</a>
+    <a href="#pages">Ivora ke pages</a>
+    <a href="#design">Design system</a>
+    <a href="#roadmap">Kya bana, kya baaki</a>
+  </div>
+</nav>
+
+<!-- SNAPSHOT -->
+<section id="snapshot">
+  <div class="wrap">
+    <h2>Ek nazar me</h2>
+    <p class="prose muted">Loora aur SpeakX ek hi problem solve karte hain — log English samajhte hain par bol nahi paate — lekin approach bilkul alag hai. Ivora ka column dikhata hai ki hum dono se kya le rahe hain.</p>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th></th><th>Loora</th><th>SpeakX</th><th>Ivora (hamara target)</th></tr></thead>
+        <tbody>
+          <tr><th>Kahan se</th><td>Tel Aviv, Israel · LOORA A.I LTD</td><td>Gurugram · Ivypods Technology (pehle Yellow Class, 2023 me rebrand)</td><td class="iv">India, Indian learners ke liye</td></tr>
+          <tr><th>Scale</th><td>10M+ downloads, Play Store 4.9★ (~346K reviews)</td><td>10M+ downloads, 4.5★; 1M+ monthly learners, 200K+ paying</td><td class="iv">—</td></tr>
+          <tr><th>Core idea</th><td>AI se khuli baatcheet, jo aapke level aur zindagi ke topics pe chalti hai</td><td>Speech-first lessons: 3–5 sentence seekho, phir AI "Sia" se roleplay call</td><td class="iv">Dono: structured lesson path + khuli video call</td></tr>
+          <tr><th>Tutor</th><td>Ek tutor; naya video avatar jo "moves, smiles and reacts"</td><td>"Sia" — voice call partner</td><td class="iv">4 tutors (Ivora, Meera, Arjun, Kabir), har ek ka video chehra</td></tr>
+          <tr><th>Apni bhasha</th><td>12 app languages, translation tool</td><td>Hindi me explanation; 70% users Hindi bolne wale</td><td class="iv">Hindi/Hinglish me bolo → tutor English sikhaye</td></tr>
+          <tr><th>Feedback</th><td>"Tap to fix" har message pe; word-by-word pronunciation score</td><td>Har jawab pe instant feedback; Confidence Meter</td><td class="iv">Live hints + call ke baad poora summary</td></tr>
+          <tr><th>Motivation</th><td>Daily fluency score, weekly goals, saved vocabulary</td><td>Streak, city-wise weekly leaderboard, Olympiads, certificates</td><td class="iv">Streak, XP, certificates (+ leaderboard baaki)</td></tr>
+          <tr><th>Price</th><td>Monthly / 3-month / Yearly; US me $14.99–19.99/month; trial ke baad subscription</td><td>₹299/month; 3 din ka trial ₹2 me</td><td class="iv">₹499 / ₹1199 / ₹2999 (badal sakte hain) + wallet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- LOORA -->
+<section id="loora">
+  <div class="wrap">
+    <h2>Loora kaise kaam karta hai</h2>
+    <div class="prose">
+      <p>Loora ka formula simple hai: <b>baat karo, galti pe turant sudhaar, aur roz wapas aao</b>. App ka zyada hissa ek hi screen pe hai — tutor ke saath conversation. Baaki sab (onboarding, goals, progress) usi screen tak le jaane ke liye hai.</p>
+    </div>
+    <ol class="journey loora">
+      <li><h4>Lamba quiz-style onboarding</h4><p class="muted">Lagbhag 22 steps: level, goal, sabse badi dikkat kya hai. Har jawab pe tutor support wala message dikhata hai, taaki user ko lage app use samajh raha hai.</p></li>
+      <li><h4>Daily goal + timeline</h4><p class="muted">User roz kitne minute dega, chunta hai, aur app "itne hafte me yahan pahunchoge" wali progress timeline dikhata hai.</p></li>
+      <li><h4>Reminder ka time</h4><p class="muted">Custom time picker se reminder set hota hai — system ka boring picker nahi.</p></li>
+      <li><h4>Paywall (onboarding ke end me)</h4><p class="muted">Yearly vs Monthly, "Save 33%" tag, rating ka social proof. Band karo to "free lesson" ka offer aata hai.</p></li>
+      <li><h4>Home</h4><p class="muted">Aaj ka lesson aur "Practice zone". Free user ko kuch features locked dikhte hain.</p></li>
+      <li><h4>Conversation</h4><p class="muted">Tutor sawaal poochta hai, user bolta hai. Har message pe "Tap to fix", translation aur audio replay.</p></li>
+      <li><h4>Pronunciation breakdown</h4><p class="muted">Sentence word-by-word toot ke score milta hai, syllable level tak.</p></li>
+      <li><h4>Saved words + streak</h4><p class="muted">Jin words pe atke, wo apne aap vocabulary list me jaate hain. Daily fluency score aur weekly goal.</p></li>
+    </ol>
+    <div class="two">
+      <div class="box"><h3>Lesson ke types</h3><ul><li><b>Classic</b> — tutor ke saath guided baatcheet</li><li><b>Role-play</b> — interview, meeting, casual chat</li><li><b>Read and Talk</b> — padho, phir uspe baat karo</li><li><b>Practice / Unlimited Talk</b> — din ke pehle lesson ke baad khuli baat</li></ul></div>
+      <div class="box"><h3>Users kya pasand karte hain</h3><ul><li>Instant feedback — grammar, pronunciation, fluency</li><li>Simple, saaf interface</li><li>Akele practice — koi judge nahi karta</li></ul><h3 style="margin-top:6px">Shikayatein</h3><ul><li>Trial ke baad sab paid; billing/cancel ki dikkat</li><li>Tutor baar-baar same type ke sawaal ("favorite…")</li><li>Sirf galti sudhaarta hai, behtar tarike se bolna nahi sikhata</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- SPEAKX -->
+<section id="speakx">
+  <div class="wrap">
+    <h2>SpeakX kaise kaam karta hai</h2>
+    <div class="prose">
+      <p>SpeakX Indian user ke liye bana hai jo English <b>samajhta hai par bolne me jhijhakta hai</b>. Iska tarika bachche ki tarah bhasha seekhna hai — pehle bolna, likhna baad me. Har lesson ek real situation hai, aur explanation Hindi me milti hai.</p>
+    </div>
+    <ol class="journey speakx">
+      <li><h4>Level chuno (CEFR)</h4><p class="muted">Pre-A1 (bilkul shuruaat) se advanced tak ka path.</p></li>
+      <li><h4>City map pe lessons</h4><p class="muted">Lessons ek jaane-pehchaane Indian shehar ke map pe hain — har stop ek situation: dukaan, office, phone call.</p></li>
+      <li><h4>Lesson: 3–5 sentence</h4><p class="muted">Jaise "Apna parichay dena" — 7 sentence bolke seekhne hain. Tap-tap nahi, bolna zaroori.</p></li>
+      <li><h4>"Talk with Sia"</h4><p class="muted">Wahi sentences AI partner Sia ke saath voice call pe roleplay me use karo.</p></li>
+      <li><h4>Instant feedback</h4><p class="muted">Har jawab pe fluency aur grammar feedback; difficulty progress ke hisaab se badalti hai.</p></li>
+      <li><h4>Confidence Meter</h4><p class="muted">5 level: Shy → Improving → Good → Strong → Super.</p></li>
+      <li><h4>Leaderboard + streak</h4><p class="muted">Apne shehar ke learners ke saath weekly ranking; streak ka reminder.</p></li>
+      <li><h4>Olympiad + certificate</h4><p class="muted">Contests, certificates, trophies — sharing aur trust ke liye.</p></li>
+    </ol>
+    <div class="two">
+      <div class="box"><h3>Business model</h3><ul><li>₹299/month Premium, 3 din ka trial sirf ₹2</li><li>~50% users Tier II/III shehron se</li><li>ARR $7.5M; $16M pre-Series B (2025)</li><li>Agle: Tamil, Telugu, Marathi, Bengali</li></ul></div>
+      <div class="box"><h3>Unki sabse badi seekh</h3><ul><li>Hindi me samjhana beginner ko rukne nahi deta</li><li>Chhote, real situations wale lessons — "aaj kaam aayega"</li><li>Sabse mushkil tech: user beech me Hindi bole to bhi sahi samajhna</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- TECH -->
+<section id="tech">
+  <div class="wrap">
+    <h2>Andar se kaise bane hain</h2>
+    <p class="prose">Dono apps ka engine ek hi pipeline hai. Fark sirf is baat me hai ki kaunsa hissa khud banaya aur kaunsa API se liya. User ko "real" tab lagta hai jab poora chakkar ek second ke andar ghoom jaaye.</p>
+    <div class="pipe" role="img" aria-label="Speech pipeline: microphone to speech-to-text to language model to text-to-speech to avatar video">
+      <div class="stage"><b>Mic</b><span class="muted">User bolta hai (Hindi/English mix bhi)</span></div><span class="arrow">→</span>
+      <div class="stage"><b>Speech-to-text</b><span class="muted">Awaaz → text, galat words pakadna</span><span class="lat">~200–300 ms</span></div><span class="arrow">→</span>
+      <div class="stage"><b>LLM tutor</b><span class="muted">Jawab, correction, agla sawaal</span><span class="lat">~300–600 ms</span></div><span class="arrow">→</span>
+      <div class="stage"><b>Text-to-speech</b><span class="muted">Tutor ki awaaz</span><span class="lat">~150–300 ms</span></div><span class="arrow">→</span>
+      <div class="stage"><b>Avatar</b><span class="muted">Honth sync, expressions</span><span class="lat">~100–200 ms</span></div>
+    </div>
+    <div class="two">
+      <div class="box"><h3 style="color:var(--loora)">Loora</h3><ul><li>Apni R&amp;D team ka video model jo bolne ke saath chehra banata hai</li><li>Model ko chhota karke phone pe hi (on-device) chalate hain — server ka kharcha kam</li><li>Login: email, Google, Apple; billing Apple/Google/Paddle se</li></ul></div>
+      <div class="box"><h3 style="color:var(--speakx)">SpeakX</h3><ul><li>20 logon ki team ne speech model khud banaya, Gen AI ke saath</li><li>Vernacular speech recognition + translation pe sabse zyada kaam</li><li>256-bit encryption, data bechte nahi</li></ul></div>
+      <div class="box"><h3 style="color:var(--accent)">Ivora (abhi)</h3><ul><li>OpenAI Realtime: STT + LLM + awaaz ek hi connection me, semantic turn detection</li><li>Simli: tutor ka live video chehra</li><li>Node.js + MongoDB + Redis, client ke VPS pe; lesson content AI se ek baar banke cache</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- GAPS -->
+<section id="gaps">
+  <div class="wrap">
+    <h2>Unki kamzoriyan = Ivora ke mauke</h2>
+    <p class="prose muted">Reviews aur design teardowns se jo dikkatein baar-baar aati hain, aur Ivora unhe kaise handle karega.</p>
+    <div class="fixes">
+      <div class="fix"><div class="prob"><span class="lbl">Dikkat</span><b>Paywall pehle, value baad me</b><span class="muted">Loora onboarding ke turant baad paise maangta hai; trial chhota lagta hai.</span></div><div><span class="lbl">Ivora</span><b>Pehle "aha moment", phir paywall</b><span class="muted">Free video welcome call + roz 5 min free. Paywall tab jab user minutes khatam kare — tab use value dikh chuki hoti hai.</span></div></div>
+      <div class="fix"><div class="prob"><span class="lbl">Dikkat</span><b>Home pe locked features demotivate karte hain</b><span class="muted">Free user ko taale dikhte hain.</span></div><div><span class="lbl">Ivora</span><b>Home pe sirf "aaj ka plan"</b><span class="muted">Ek bada action (tutor ko call karo), ek lesson, aur progress. Premium cheezein sirf jab wo kaam aayein.</span></div></div>
+      <div class="fix"><div class="prob"><span class="lbl">Dikkat</span><b>Har message pe "Tap to fix" — session ka summary nahi</b><span class="muted">User ko khud ek-ek message kholna padta hai.</span></div><div><span class="lbl">Ivora</span><b>Call ke baad ek screen ka report</b><span class="muted">Score, top 3 sudhaar, naye words, ek tip — tutor bolke sunata bhi hai.</span></div></div>
+      <div class="fix"><div class="prob"><span class="lbl">Dikkat</span><b>Sirf galti batata hai, behtar bolna nahi</b><span class="muted">Users "isko aur natural kaise bolein" chahte hain.</span></div><div><span class="lbl">Ivora</span><b>"Say it better" — 2 level</b><span class="muted">Sahi sentence + ek natural/professional version, dono sunne aur bolne ke button ke saath.</span></div></div>
+      <div class="fix"><div class="prob"><span class="lbl">Dikkat</span><b>Tutor same sawaal repeat karta hai</b><span class="muted">"What's your favorite…" baar-baar.</span></div><div><span class="lbl">Ivora</span><b>Memory + topic rotation</b><span class="muted">Pichli calls ki baatein yaad (interview kaisa gaya?) aur pichhle topics dobara na chhede.</span></div></div>
+      <div class="fix"><div class="prob"><span class="lbl">Dikkat</span><b>Beginner ko apni bhasha nahi milti</b><span class="muted">Loora global hai; Hindi-speaker beginner atak jaata hai.</span></div><div><span class="lbl">Ivora</span><b>Hindi me bolo, English seekho</b><span class="muted">User Hindi/Hinglish bole to tutor bole "In English you can say…" aur repeat karwaye.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PAGES -->
+<section id="pages">
+  <div class="wrap">
+    <h2>Ivora ke pages — user-friendly blueprint</h2>
+    <div class="prose">
+      <p>Har page ka ek hi kaam. Ek bada button, saaf heading, aur tutor ka chehra jahan bhi user ko guide chahiye. Neeche app ke flow ke order me har screen ka mockup aur uske design rules hain.</p>
+    </div>
+
+    <h3>1 · Pehli baar: welcome se pehli call tak</h3>
+    <div class="screens">
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad" style="justify-content:space-between">
+            <div class="t2" style="text-align:center;background:linear-gradient(90deg,#22c8ff,#8b1cff);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:16px;letter-spacing:.1em">IVORA</div>
+            <div style="position:relative;height:130px">
+              <div class="av big" style="position:absolute;left:50%;top:18px;transform:translateX(-50%)"></div>
+              <div class="av m" style="position:absolute;left:18px;top:8px;width:30px;height:30px"></div>
+              <div class="av a" style="position:absolute;left:28px;bottom:6px"></div>
+              <div class="av k" style="position:absolute;right:22px;bottom:14px;width:30px;height:30px"></div>
+              <div class="bub" style="position:absolute;right:4px;top:0;max-width:96px">Hi! Kaisa raha din?</div>
+            </div>
+            <div style="display:grid;gap:6px;text-align:center"><div class="t1">English bolo, jaise dost se video call pe</div><div class="tm">4 AI tutors. Atak jao to Hindi me bolo.</div></div>
+            <div class="btn">Get started</div>
+          </div></div></div>
+        <figcaption><h4>Welcome</h4><span class="muted">Ek line ka promise, tutors ke chehre, ek button. Koi slider nahi — seedha shuru.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="t1">Aapka WhatsApp number?</div><div class="tm">6-digit code WhatsApp pe aayega. Password nahi chahiye.</div>
+            <div class="mist row"><span class="t2">🇮🇳 +91</span><span class="tm grow" style="font-size:12px;color:#141632">98765 43210</span></div>
+            <div class="t2" style="margin-top:6px">Code daalo</div>
+            <div class="otp"><i class="f">4</i><i class="f">8</i><i class="f">2</i><i class="f">9</i><i>&nbsp;</i><i>&nbsp;</i></div>
+            <div class="tm">Code 0:24 me dobara bhej sakte ho</div>
+            <div style="flex:1"></div><div class="btn">Verify</div>
+          </div></div></div>
+        <figcaption><h4>Login (WhatsApp OTP)</h4><span class="muted">Number aur OTP ek hi flow me. Code auto-fill, 6 boxes, resend timer, "number badlo" link.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="t1" style="text-align:center">Apna tutor chuno</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <div class="mist" style="display:grid;justify-items:center;gap:4px;border:1.5px solid #5b6bff;background:#fff"><div class="av"></div><b>Ivora</b><span class="tm" style="text-align:center">Patient, roz ka coach</span></div>
+              <div class="mist" style="display:grid;justify-items:center;gap:4px"><div class="av m"></div><b>Meera</b><span class="tm" style="text-align:center">Hindi me bhi samjhaye</span></div>
+              <div class="mist" style="display:grid;justify-items:center;gap:4px"><div class="av a"></div><b>Arjun</b><span class="tm" style="text-align:center">Interview &amp; office</span></div>
+              <div class="mist" style="display:grid;justify-items:center;gap:4px"><div class="av k"></div><b>Kabir</b><span class="tm" style="text-align:center">Mazedaar, dost jaisa</span></div>
+            </div>
+            <div style="flex:1"></div>
+            <div class="btn">📹 Ivora ke saath video call</div>
+            <div class="tm" style="text-align:center">Bina video ke setup karo</div>
+          </div></div></div>
+        <figcaption><h4>Naam + tutor</h4><span class="muted">Naam ke baad tutor chunna "mera tutor" wali feeling deta hai. Har card pe chehra, naam, ek line ka style.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="row" style="padding:2px 12px"><span style="width:7px;height:7px;border-radius:50%;background:#12a26f"></span><b class="grow">Ivora · Welcome call</b><span class="pill">01:42</span></div>
+          <div class="video"><div class="face"></div>
+            <div style="position:absolute;left:10px;right:10px;bottom:8px;display:grid;gap:5px">
+              <div class="bub">Aap English kyun seekhna chahte ho?</div>
+              <div class="bub me">Mujhe job interview clear karna hai</div>
+              <div class="bub" style="font-size:9px">In English: <b>"I want to crack my job interview."</b> Try it!</div>
+            </div></div>
+          <div class="callbar"><span class="cb">🎙</span><span class="cb end">✕</span><span class="cb">CC</span></div>
+        </div></div>
+        <figcaption><h4>Video welcome (AI onboarding)</h4><span class="muted">Loora ke 22 quiz screens ki jagah tutor khud 3–4 minute baat karke level, goal, interests samajhti hai aur profile save karti hai. Yahin user ka pehla "wow".</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="row"><div class="av"></div><div class="bub">Aapka level: <b>Elementary</b>. Roz 10 min se 8 hafte me confident bologe!</div></div>
+            <div class="mist" style="display:grid;gap:6px">
+              <span class="t2">Aapka plan</span>
+              <div class="row"><span class="tm grow">Abhi</span><span class="tm">8 hafte</span></div>
+              <div class="bar"><i style="width:22%"></i></div>
+              <div class="row"><span class="pill">Shy</span><span class="grow"></span><span class="pill on">Confident</span></div>
+            </div>
+            <div class="t2">Reminder kab bhejein?</div>
+            <div class="row" style="justify-content:center;gap:6px"><span class="pill">8:00 am</span><span class="pill">1:00 pm</span><span class="pill on">7:00 pm</span><span class="pill">10 pm</span></div>
+            <div style="flex:1"></div><div class="btn">Pehla lesson shuru karo</div>
+          </div></div></div>
+        <figcaption><h4>Plan + reminder</h4><span class="muted">Call ke turant baad: level, "8 hafte me kahan pahunchoge" timeline, aur reminder ka time. Paywall yahan nahi.</span></figcaption>
+      </figure>
+    </div>
+
+    <h3>2 · Roz ka use</h3>
+    <div class="screens">
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="row"><b class="grow" style="font-size:13px">Good evening, Ravi</b><span class="pill">🔥 6</span><span class="pill">⚡ 340</span><span>🔔</span></div>
+            <div class="card-grad row"><div class="av" style="box-shadow:0 0 0 2px #fff"></div><div class="grow" style="display:grid;gap:2px"><b style="font-size:12px">Ivora ready hai</b><span style="font-size:9px;opacity:.9">"Interview ki taiyari kaisi chal rahi?"</span></div><span class="pill" style="background:#fff;color:#5b6bff">Call</span></div>
+            <div class="t2">Aaj ka plan</div>
+            <div class="mist row"><span>📘</span><div class="grow"><b>Lesson: Tell me about yourself</b><div class="tm">8 min · Arjun ke saath</div></div><span>›</span></div>
+            <div class="mist row"><span>🔁</span><div class="grow"><b>5 words revise karo</b><div class="tm">Kal ki call se</div></div><span>›</span></div>
+            <div class="row"><span class="tm grow">Aaj: 4 / 10 min</span><span class="tm">6 min baaki</span></div>
+            <div class="bar"><i style="width:40%"></i></div>
+          </div>
+          <div class="tabbar"><span class="on">Home</span><span>Learn</span><span>Progress</span><span>Profile</span></div></div></div>
+        <figcaption><h4>Home</h4><span class="muted">Ek bada card: tutor + memory wala sawaal + Call button. Neeche sirf aaj ke 2–3 kaam. Koi taala nahi.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="row"><b class="grow" style="font-size:13px">Learn</b><span class="pill">Elementary · A2</span></div>
+            <div class="map">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M22 88 C 40 78, 30 64, 50 58 S 78 44, 66 30 S 40 18, 52 8" fill="none" stroke="#b8c1ff" stroke-width="2.2" stroke-dasharray="3 3"/></svg>
+              <div class="stop done" style="left:22%;top:88%"><i>✓</i>Chai stall</div>
+              <div class="stop done" style="left:42%;top:66%"><i>✓</i>Metro</div>
+              <div class="stop" style="left:64%;top:44%"><i>▶</i>Office</div>
+              <div class="stop lock" style="left:58%;top:26%"><i>🔒</i>Bank</div>
+              <div class="stop lock" style="left:52%;top:9%"><i>🔒</i>Interview</div>
+            </div>
+            <div class="mist row"><div class="grow"><b>Office small talk</b><div class="tm">5 phrases · grammar: present simple</div></div><span class="pill on">Start</span></div>
+          </div>
+          <div class="tabbar"><span>Home</span><span class="on">Learn</span><span>Progress</span><span>Profile</span></div></div></div>
+        <figcaption><h4>Learn — city map</h4><span class="muted">SpeakX jaisa jaana-pehchaana shehar: chai stall, metro, office, bank, interview. Har stop ek unit, unlock hote jaate hain.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="bar"><i style="width:45%"></i></div>
+            <div class="t2">Ye bolo</div>
+            <div class="mist" style="display:grid;gap:6px"><b style="font-size:12px">Could you send me the file, please?</b><span class="tm">Kya aap mujhe file bhej sakte hain?</span><div class="row"><span class="pill">🔊</span><span class="pill">🐢 slow</span></div></div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;font-size:11px"><span class="word-ok">Could</span><span class="word-ok">you</span><span class="word-ok">send</span><span class="word-ok">me</span><span class="word-ok">the</span><span class="word-bad">file,</span><span class="word-ok">please?</span></div>
+            <div class="row"><b style="color:#12a26f;font-size:16px">86%</b><span class="tm">Bahut badhiya! "file" ko thoda lamba bolo — /faɪl/</span></div>
+            <div style="flex:1"></div>
+            <div class="btn">🎙 Dobara bolo</div><div class="btn ghost">Aage</div>
+          </div></div></div>
+        <figcaption><h4>Lesson player</h4><span class="muted">Suno → dheere suno → bolo → har word hara/laal. Hindi meaning chhota, neeche. Ek screen pe ek hi sentence.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="row" style="padding:2px 12px"><span style="width:7px;height:7px;border-radius:50%;background:#12a26f"></span><b class="grow">Arjun · Job interview</b><span class="pill">04:10</span></div>
+          <div class="video"><div class="face" style="background:radial-gradient(ellipse at 50% 34%,#c98e66 0 38%,transparent 39%),radial-gradient(ellipse at 50% 112%,#22a6d8 0 50%,transparent 51%),radial-gradient(ellipse at 50% 20%,#1b1b24 0 40%,transparent 41%)"></div>
+            <div style="position:absolute;left:10px;right:10px;bottom:8px;display:grid;gap:5px">
+              <div class="bub">What are your strengths?</div>
+              <div style="display:grid;gap:4px"><span class="tm">Atak gaye? Ye bolo:</span><span class="pill" style="background:#fff;border:1px solid #5b6bff">I'm a quick learner and a team player.</span></div>
+            </div></div>
+          <div class="callbar"><span class="cb">🎙</span><span class="cb end">✕</span><span class="cb">💡</span></div>
+        </div></div>
+        <figcaption><h4>Live video call</h4><span class="muted">Chehra bada, captions chhote, sirf 3 button. 7 second chup rahe to "Try saying" hint. Beech me bolo to tutor ruk jaata hai.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="ring"><b>74</b></div>
+            <div class="tm" style="text-align:center">6 min call · +62 XP</div>
+            <div class="row"><span class="tm" style="width:62px">Fluency</span><div class="bar grow"><i style="width:78%"></i></div></div>
+            <div class="row"><span class="tm" style="width:62px">Grammar</span><div class="bar grow"><i style="width:64%"></i></div></div>
+            <div class="t2">Say it better</div>
+            <div class="mist" style="display:grid;gap:3px"><span class="tm strike">I am working here since 2 years</span><b style="font-size:10.5px">I have been working here for 2 years.</b><span class="tm">✨ Natural: "I've been here for two years now."</span></div>
+            <div class="mist row"><span>📚</span><span class="grow tm"><b style="color:#141632">3 naye words</b> — vocab list me save</span></div>
+          </div></div></div>
+        <figcaption><h4>Call report</h4><span class="muted">Loora ki kami door: ek screen me score, top sudhaar (sahi + natural version), naye words. Tutor summary bolke sunata hai.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <b style="font-size:13px">Progress</b>
+            <div class="mist" style="display:grid;gap:6px"><div class="row"><b class="grow">Confidence</b><span class="pill on">Strong</span></div><div class="meter"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i></div><div class="row tm"><span class="grow">Shy</span><span>Super</span></div></div>
+            <div class="row" style="justify-content:space-around;text-align:center"><div><b style="font-size:15px">🔥 6</b><div class="tm">streak</div></div><div><b style="font-size:15px">142</b><div class="tm">minutes</div></div><div><b style="font-size:15px">3</b><div class="tm">certificates</div></div></div>
+            <div class="t2">Delhi · is hafte</div>
+            <div class="mist row"><b>1</b><span class="grow">Priya S.</span><span class="tm">920 XP</span></div>
+            <div class="mist row" style="border:1.5px solid #5b6bff;background:#fff"><b>4</b><span class="grow">Aap</span><span class="tm">340 XP</span></div>
+          </div>
+          <div class="tabbar"><span>Home</span><span>Learn</span><span class="on">Progress</span><span>Profile</span></div></div></div>
+        <figcaption><h4>Progress + leaderboard</h4><span class="muted">Confidence Meter (score se zyada samajh aata hai), streak, aur apne shehar ki weekly ranking.</span></figcaption>
+      </figure>
+    </div>
+
+    <h3>3 · Paisa aur account</h3>
+    <div class="screens">
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div style="text-align:center;font-size:26px">👑</div>
+            <div class="t1" style="text-align:center">Aaj ke free minute khatam</div>
+            <div class="tm" style="text-align:center">Premium se roz 60 min, sab tutors, sab roleplays.</div>
+            <div class="planbox"><span><b>Monthly</b><div class="tm">har mahine</div></span><b>₹499</b></div>
+            <div class="planbox sel"><span><b>3 months</b> <span class="badge">Popular</span><div class="tm">₹400/month</div></span><b>₹1199</b></div>
+            <div class="planbox"><span><b>Yearly</b> <span class="badge">Best value</span><div class="tm">₹250/month</div></span><b>₹2999</b></div>
+            <div class="btn">Razorpay se pay karo</div>
+            <div class="btn ghost">Wallet se (₹1,240)</div>
+          </div></div></div>
+        <figcaption><h4>Premium (soft paywall)</h4><span class="muted">Tab dikhe jab user ko zaroorat ho (minutes khatam). Beech wala plan pehle se selected, wallet ka option bhi.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="card-grad" style="display:grid;gap:10px"><span style="font-size:10px;opacity:.9">Ivora wallet</span><b style="font-size:24px">₹1,240</b></div>
+            <div class="t2">Paise add karo</div>
+            <div class="row"><span class="pill">₹100</span><span class="pill on">₹200</span><span class="pill">₹500</span><span class="pill">₹1000</span></div>
+            <div class="btn">+ ₹200 add karo</div>
+            <div class="t2">Transactions</div>
+            <div class="row" style="border-bottom:1px solid #e3e6f5;padding-bottom:6px"><span style="color:#12a26f">↙</span><span class="grow">Added money<div class="tm">20 Nov, 7:12 pm</div></span><b style="color:#12a26f">+₹500</b></div>
+            <div class="row"><span>↗</span><span class="grow">Premium — Monthly<div class="tm">12 Nov</div></span><b>−₹499</b></div>
+          </div></div></div>
+        <figcaption><h4>Wallet</h4><span class="muted">Bada balance card, ek tap me top-up, saaf history. Referral reward bhi yahin jama ho sakta hai.</span></figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone"><div class="scr"><div class="sb"><span>9:41</span><span>●●●</span></div>
+          <div class="pad">
+            <div class="row"><div class="av" style="background:linear-gradient(135deg,#22c8ff,#8b1cff);box-shadow:none"></div><div class="grow"><b style="font-size:13px">Ravi Kumar</b><div class="tm">+91 98765 43210</div></div></div>
+            <div class="card-grad row"><b class="grow">Ivora Premium</b><span>›</span></div>
+            <div class="row" style="border-bottom:1px solid #e3e6f5;padding-bottom:6px"><span class="grow">Tutor</span><span class="tm">Arjun ›</span></div>
+            <div class="row" style="border-bottom:1px solid #e3e6f5;padding-bottom:6px"><span class="grow">Samjhane ki bhasha</span><span class="tm">Hindi ›</span></div>
+            <div class="row" style="border-bottom:1px solid #e3e6f5;padding-bottom:6px"><span class="grow">Daily goal</span><span class="tm">10 min ›</span></div>
+            <div class="row" style="border-bottom:1px solid #e3e6f5;padding-bottom:6px"><span class="grow">Reminders</span><span class="pill on">ON</span></div>
+            <div class="row" style="border-bottom:1px solid #e3e6f5;padding-bottom:6px"><span class="grow">Dost ko invite karo</span><span class="tm">₹50 ›</span></div>
+            <div class="row"><span class="grow" style="color:#e23b52">Account delete</span></div>
+          </div>
+          <div class="tabbar"><span>Home</span><span>Learn</span><span>Progress</span><span class="on">Profile</span></div></div></div>
+        <figcaption><h4>Profile</h4><span class="muted">Settings simple list me. Invite a friend (Loora 20% discount deta hai) — Ivora me wallet credit.</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- DESIGN SYSTEM -->
+<section id="design">
+  <div class="wrap">
+    <h2>Design system — app "premium" kaise lage</h2>
+    <p class="prose">Premium feel zyada cheezon se nahi aata, kam cheezon ko achhe se karne se aata hai: ek rang ki pehchaan, kaafi khaali jagah, ek font family, aur har screen pe sirf ek bada action.</p>
+    <div class="swatches">
+      <div class="sw"><span style="background:linear-gradient(90deg,#22c8ff,#5b6bff 45%,#8b1cff)"></span><div><b>Brand gradient</b><code>#22C8FF → #8B1CFF</code><span class="muted" style="font-size:.8rem">Sirf main button, tutor ring, highlights</span></div></div>
+      <div class="sw"><span style="background:#141632"></span><div><b>Ink</b><code>#141632</code><span class="muted" style="font-size:.8rem">Headings, body text</span></div></div>
+      <div class="sw"><span style="background:#f4f6ff;border-bottom:1px solid #e3e6f5"></span><div><b>Mist</b><code>#F4F6FF</code><span class="muted" style="font-size:.8rem">Cards, input fields</span></div></div>
+      <div class="sw"><span style="background:#5b6bff"></span><div><b>Blue</b><code>#5B6BFF</code><span class="muted" style="font-size:.8rem">Links, selected, icons</span></div></div>
+      <div class="sw"><span style="background:#12a26f"></span><div><b>Sahi</b><code>#12A26F</code><span class="muted" style="font-size:.8rem">Correct word, score 75+</span></div></div>
+      <div class="sw"><span style="background:#e23b52"></span><div><b>Galat</b><code>#E23B52</code><span class="muted" style="font-size:.8rem">Galat word, end call</span></div></div>
+    </div>
+    <div class="typescale" aria-label="Type scale">
+      <div><small>Display 30 / 600</small><span style="font-family:var(--display);font-size:30px;font-weight:600">English bolo</span></div>
+      <div><small>Title 19 / 600</small><span style="font-family:var(--display);font-size:19px;font-weight:600">Aaj ka plan</span></div>
+      <div><small>Body 16 / 400</small><span style="font-family:var(--display);font-size:16px">Ivora aapki har galti pyaar se sudhaaregi.</span></div>
+      <div><small>Caption 12.5 / 400</small><span style="font-family:var(--display);font-size:12.5px;color:var(--muted)">8 min · Arjun ke saath</span></div>
+    </div>
+    <div class="two">
+      <div class="box"><h3>Layout ke rules</h3><ul><li>Har screen pe ek primary (gradient) button, neeche</li><li>Side padding 20–24px, cards ke beech 10–12px</li><li>Card sirf jab cheez alag object ho — har cheez ko box me mat daalo</li><li>Bottom nav me 4 tabs: Home, Learn, Progress, Profile</li><li>Tutor ka chehra wahan jahan user ko guidance chahiye</li></ul></div>
+      <div class="box"><h3>Motion aur awaaz</h3><ul><li>Tutor bole to ring "breathe" kare — ek hi animation jo hamesha matlab rakhe</li><li>Sahi jawab pe halka haptic + chhoti chime</li><li>Lesson complete / certificate pe ek baar confetti</li><li>Notifications: apni short sound, roz ek fixed time</li></ul></div>
+      <div class="box"><h3>Images aur icons</h3><ul><li>Tutors ke original illustrations (SVG) — kisi aur app ki images copy nahi</li><li>Ek icon set (rounded, 2px stroke) poore app me</li><li>Map ke illustrations Indian jagah: chai stall, metro, office, bank</li><li>Khaali screen pe illustration + agla kya karein</li></ul></div>
+      <div class="box"><h3>Copy (shabd)</h3><ul><li>Simple Hinglish/English, user ki taraf se: "Aaj ka plan", "Dobara bolo"</li><li>Button bataye kya hoga: "Pay with Razorpay", "Start lesson"</li><li>Galti pe kabhi sharminda mat karo: "Almost! Ek baar aur"</li><li>Har jagah likha ho: tutors AI hain</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ROADMAP -->
+<section id="roadmap">
+  <div class="wrap">
+    <h2>Ivora me kya bana hai, kya baaki</h2>
+    <div class="road">
+      <div><span class="status s-done">Bana hua</span><span>WhatsApp OTP login · naam + 4 tutors · video welcome call jo profile save kare · Hindi me bolo English seekho</span></div>
+      <div><span class="status s-done">Bana hua</span><span>32 lessons ka path · lesson player (suno/bolo/word score) · quiz · level test · certificates</span></div>
+      <div><span class="status s-done">Bana hua</span><span>Live video call (Simli + OpenAI) · "Try saying" hints · memory · call ke baad report</span></div>
+      <div><span class="status s-done">Bana hua</span><span>Wallet + Razorpay plans · notifications inbox + daily reminder with sound</span></div>
+      <div><span class="status s-next">Agla</span><span>Learn tab ko city-map design me badalna · Confidence Meter · "Say it better" ka natural version</span></div>
+      <div><span class="status s-next">Agla</span><span>Plan + reminder time screen (welcome call ke baad) · saved vocabulary + revise</span></div>
+      <div><span class="status s-later">Baad me</span><span>City leaderboard · invite a friend (wallet credit) · Tamil/Telugu/Marathi · Olympiad</span></div>
+    </div>
+  </div>
+</section>
+
+<section style="border-bottom:0">
+  <div class="wrap">
+    <h3>Sources</h3>
+    <ul class="sources">
+      <li><a href="https://play.google.com/store/apps/details?id=com.loora.app" target="_blank" rel="noopener">Loora — Google Play listing</a></li>
+      <li><a href="https://apps.apple.com/us/app/loora-learn-english-with-ai/id1552708303" target="_blank" rel="noopener">Loora — App Store (prices, video chat update, reviews)</a></li>
+      <li><a href="https://screensdesign.com/showcase/speak-english-with-loora-ai" target="_blank" rel="noopener">ScreensDesign — Loora app teardown</a></li>
+      <li><a href="https://techyorker.com/products/loora/" target="_blank" rel="noopener">TechYorker — Loora features and plans</a></li>
+      <li><a href="https://www.loora.com/support/features/avatar-feature" target="_blank" rel="noopener">Loora — avatar feature</a></li>
+      <li><a href="https://speakx.ai/blog/best-english-speaking-apps-india-speakx-vs-competitors" target="_blank" rel="noopener">SpeakX blog — features, Sia, pricing (SpeakX ka apna article)</a></li>
+      <li><a href="https://yourstory.com/2025/02/speakx-startup-genai-help-users-improve-english-skills" target="_blank" rel="noopener">YourStory — how SpeakX works (Feb 2025)</a></li>
+      <li><a href="https://yourstory.com/2025/10/gen-ai-english-speaking-speakx-funding-westbridge-elevation" target="_blank" rel="noopener">YourStory — SpeakX $16M funding, users, ARR (Oct 2025)</a></li>
+      <li><a href="https://www.capterra.in/software/1092064/SpeakX" target="_blank" rel="noopener">Capterra — SpeakX listing</a></li>
+    </ul>
+  </div>
+</section>
+
+<footer><div class="wrap">Mockups simplified sketches hain, final app ke pixel-perfect screens nahi. Loora/SpeakX ke numbers unke store listings aur press se hain aur badal sakte hain.</div></footer>
