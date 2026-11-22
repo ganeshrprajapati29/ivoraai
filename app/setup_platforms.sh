@@ -59,6 +59,14 @@ else
   echo "ℹ GOOGLE_SERVICES_JSON not set — building without Firebase push (local reminders still work)"
 fi
 
+# Keep Gradle + Kotlin within the CI machine's memory (the default 8 GB heap can get the build killed)
+GP=android/gradle.properties
+if [ -f "$GP" ]; then
+  sed -i '/^org.gradle.jvmargs=/d;/^kotlin.daemon.jvmargs=/d;/^android.lint/d' "$GP"
+  printf '%s\n' 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError' 'kotlin.daemon.jvmargs=-Xmx2g' >> "$GP"
+  echo "✔ Gradle memory limits set"
+fi
+
 PLIST=ios/Runner/Info.plist
 if ! grep -q NSMicrophoneUsageDescription "$PLIST"; then
   perl -0pi -e 's|<dict>|<dict>\n\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Ivora needs your microphone so you can talk with your AI English coach.</string>\n\t<key>NSPhotoLibraryUsageDescription</key>\n\t<string>Choose a profile photo for your Ivora account.</string>\n\t<key>NSCameraUsageDescription</key>\n\t<string>Take a profile photo for your Ivora account.</string>|' "$PLIST"
