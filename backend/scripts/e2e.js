@@ -183,6 +183,40 @@ const assert = (c, m) => {
     const r = await call('GET', '/api/progress');
     assert(r.history.length === 1, 'history missing');
   });
+  await step('call feedback has "say it better" natural version + follow-up', async () => {
+    const r = await call('GET', `/api/calls/${callId}`);
+    const c = r.call.feedback.corrections[0];
+    assert(c.corrected && typeof c.natural === 'string', 'no natural field');
+    assert(r.confidence && r.confidence.title, 'no confidence');
+    return `natural="${c.natural}" followUp="${r.call.feedback.followUp || ''}" words=${r.call.wordsSaved}`;
+  });
+  await step('vocabulary auto-saved from lessons + calls', async () => {
+    const v = await call('GET', '/api/vocab');
+    assert(v.total > 0, 'no saved words');
+    await call('POST', '/api/vocab', { word: 'Piece of cake', meaning: 'बहुत आसान', example: 'The test was a piece of cake.' });
+    const due = await call('GET', '/api/vocab?filter=due');
+    assert(due.items.some((x) => x.word === 'Piece of cake'), 'manual word not due');
+    const item = due.items.find((x) => x.word === 'Piece of cake');
+    const r1 = await call('POST', `/api/vocab/${item.id}/review`, { knew: true });
+    assert(r1.item.box === 1 && !r1.item.due, 'review did not move the word');
+    return `total=${v.total + 1}, due=${due.due}`;
+  });
+  await step('home today plan', async () => {
+    const h = await call('GET', '/api/home');
+    assert(h.tasks.length >= 3 && h.week.length === 7 && h.confidence && h.opener, 'home incomplete');
+    return `opener="${h.opener}" confidence=${h.confidence.title}(${h.confidence.score}) tasks=${h.tasks.map((t) => t.type).join(',')}`;
+  });
+  await step('plan + reminder time + city', async () => {
+    const r = await call('PATCH', '/api/me', { city: 'Jaipur', reminderHour: 8, reminderMinute: 30 });
+    assert(r.user.city === 'Jaipur' && r.user.reminderHour === 8 && r.user.reminderMinute === 30, 'not saved');
+  });
+  await step('weekly leaderboard (city + India)', async () => {
+    const c = await call('GET', '/api/leaderboard?scope=city');
+    const i = await call('GET', '/api/leaderboard?scope=india');
+    assert(c.scope === 'city' && c.me.rank === 1 && c.rows[0].me, 'city board wrong');
+    assert(i.rows.length >= 1 && i.me.xp > 0, 'india board wrong');
+    return `rank #${c.me.rank} in ${c.city}, ${c.me.xp} XP this week`;
+  });
   await step('tutors roster', async () => {
     const r = await call('GET', '/api/tutors');
     assert(r.tutors.length === 4, 'tutors missing');
@@ -241,6 +275,49 @@ const assert = (c, m) => {
     assert(buy.user.plan === 'premium' && buy.wallet === 100, 'plan purchase failed');
     const w = await call('GET', '/api/wallet');
     return `order ${o.orderId.slice(0, 12)}…, wallet txns=${w.transactions.length}`;
+  });
+
+  await step('invite a friend: code → friend bonus → inviter reward after first practice', async () => {
+    const mine = await call('GET', '/api/referral');
+    assert(mine.code && mine.code.length >= 6, 'no code');
+    const walletBefore = (await call('GET', '/api/wallet')).balance;
+    const inviterToken = token;
+    // A friend signs up
+    await call('POST', '/api/auth/send-otp', { countryCode: '91', phone: '9123456780' });
+    const v = await call('POST', '/api/auth/verify-otp', { countryCode: '91', phone: '9123456780', otp: lastOtp });
+    token = v.token;
+    await call('PATCH', '/api/me', { name: 'Priya Sharma', onboarded: true });
+    try {
+      await call('POST', '/api/referral/apply', { code: 'NOPE0000' });
+      throw new Error('bad code accepted');
+    } catch (e) {
+      if (e.message === 'bad code accepted') throw e;
+    }
+    const ap = await call('POST', '/api/referral/apply', { code: mine.code });
+    assert(ap.user.wallet === ap.bonus * 100, 'friend bonus missing');
+    // Friend completes a lesson → inviter gets paid
+    const p2 = await call('GET', '/api/learn');
+    const c = await call('GET', `/api/learn/lessons/${p2.next.id}`);
+    const answers = c.content.quiz.map((q, i) => (q.type === 'speak' ? { index: i, speechScore: 90 } : { index: i, choice: q.answer }));
+    await call('POST', `/api/learn/lessons/${p2.next.id}/complete`, { answers });
+    await new Promise((r) => setTimeout(r, 800));
+    await call('DELETE', '/api/me');
+    token = inviterToken;
+    const after = (await call('GET', '/api/wallet')).balance;
+    const s2 = await call('GET', '/api/referral');
+    assert(after - walletBefore === s2.inviterBonus * 100 && s2.rewarded === 1, `inviter not rewarded (${walletBefore}→${after})`);
+    return `code ${mine.code}: friend +₹${ap.bonus}, inviter +₹${s2.inviterBonus}`;
+  });
+  await step('daily reminder at the learner\'s chosen time', async () => {
+    const { runDailyReminders } = require('../src/services/notify');
+    const User = require('../src/models/User');
+    const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+    const me = await call('GET', '/api/me');
+    await User.updateOne({ _id: me.user.id }, { reminderHour: ist.getUTCHours(), reminderMinute: 0, lastPracticeDay: '2000-01-01', $unset: { lastReminderDay: 1 } });
+    const n1 = await runDailyReminders();
+    const n2 = await runDailyReminders();
+    assert(n1 >= 1 && n2 === 0, `sent ${n1} then ${n2}`);
+    return `sent once (${n1}), not repeated`;
   });
 
   await step('delete account', async () => {

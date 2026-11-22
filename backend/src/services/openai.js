@@ -46,7 +46,7 @@ function buildTutorInstructions(user, scenario, extra = {}) {
   const name = user.name || 'the learner';
   const native = user.nativeLanguage || 'Hindi';
   const interests = user.interests?.length ? user.interests.join(', ') : 'everyday life';
-  const { memories = [], lesson = null, lessonContent = null, tutor = null, mode = 'talk' } = extra;
+  const { memories = [], lesson = null, lessonContent = null, tutor = null, mode = 'talk', followUp = '', recentTopics = [] } = extra;
 
   if (mode === 'onboarding') {
     return [
@@ -95,6 +95,14 @@ function buildTutorInstructions(user, scenario, extra = {}) {
     );
   } else {
     lines.push(`Session topic: ${scenario.title}. ${scenario.brief}`);
+    if (scenario.id === 'free_talk' && recentTopics.length) {
+      lines.push(
+        `Keep the conversation fresh: you have recently talked about ${recentTopics.join(', ')}. Pick a different angle or a new topic from their interests. Avoid generic "What is your favourite…?" questions; ask about real situations, opinions and stories instead.`
+      );
+    }
+  }
+  if (followUp && mode !== 'lesson') {
+    lines.push(`Open the call by greeting ${name} and then asking: "${followUp}"`);
   }
   lines.push(
     `Rules:`,
@@ -180,10 +188,12 @@ Return strict JSON with this shape:
  "confidenceScore": 0-100,
  "summary": "2-3 encouraging sentences in simple English about how they did",
  "summaryNative": "same summary in ${native}",
- "corrections": [{"original": "learner's sentence", "corrected": "better sentence", "explanation": "short reason in ${native} (simple)"}],
+ "corrections": [{"original": "learner's sentence", "corrected": "grammatically correct version (minimal change)", "natural": "how a fluent speaker would naturally say it (can be rephrased)", "explanation": "short reason in ${native} (simple)"}],
  "newWords": [{"word": "useful word/phrase for this topic", "meaning": "meaning in ${native}", "example": "short English example"}],
  "tips": ["2-3 short actionable tips in simple English"],
- "memory": "1-2 short sentences of personal facts, plans or topics the learner shared that the tutor should remember and follow up on next time (empty string if none)"
+ "memory": "1-2 short sentences of personal facts, plans or topics the learner shared that the tutor should remember and follow up on next time (empty string if none)",
+ "followUp": "one short, friendly English question the tutor can open the NEXT call with, based on what the learner shared (e.g. 'How did your interview go?'). Empty string if nothing personal was shared.",
+ "topic": "2-4 word label of what this conversation was about"
 }
 Give at most 6 corrections (most important first) and 5 newWords. Be fair: short answers mean lower fluency. Scores should reflect a ${user.level} learner honestly.`;
 
@@ -222,13 +232,15 @@ Give at most 6 corrections (most important first) and 5 newWords. Be fair: short
     summary: String(fb.summary || ''),
     summaryNative: String(fb.summaryNative || ''),
     corrections: arr(fb.corrections).slice(0, 6).map((c) => ({
-      original: String(c.original || ''), corrected: String(c.corrected || ''), explanation: String(c.explanation || ''),
+      original: String(c.original || ''), corrected: String(c.corrected || ''), natural: String(c.natural || ''), explanation: String(c.explanation || ''),
     })),
     newWords: arr(fb.newWords).slice(0, 5).map((w) => ({
       word: String(w.word || ''), meaning: String(w.meaning || ''), example: String(w.example || ''),
     })),
     tips: arr(fb.tips).slice(0, 3).map(String),
     memory: String(fb.memory || '').slice(0, 400),
+    followUp: String(fb.followUp || '').slice(0, 160),
+    topic: String(fb.topic || '').slice(0, 40),
   };
 }
 

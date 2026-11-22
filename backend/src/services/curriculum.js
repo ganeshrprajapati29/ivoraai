@@ -122,6 +122,28 @@ const levels = [
   },
 ];
 
+// City map: every unit is a neighbourhood, every lesson a stop at a familiar Indian place.
+const UNIT_AREAS = {
+  b1: 'Home Street', b2: 'Local Market', e1: 'Food Lane', e2: 'Station Road',
+  i1: 'Business Park', i2: 'City Centre', a1: 'Café Corner', a2: 'Skyline Towers',
+};
+const LESSON_PLACES = {
+  'b1-1': 'Society gate', 'b1-2': 'College canteen', 'b1-3': 'Family dinner', 'b1-4': 'Mobile shop',
+  'b2-1': 'Morning walk', 'b2-2': 'Chai stall', 'b2-3': 'Kirana store', 'b2-4': 'Auto stand',
+  'e1-1': 'Park bench', 'e1-2': 'Cinema hall', 'e1-3': 'Restaurant', 'e1-4': 'Clinic',
+  'e2-1': 'Railway station', 'e2-2': 'Hotel lobby', 'e2-3': 'Call centre', 'e2-4': 'Gym',
+  'i1-1': 'Interview room', 'i1-2': 'HR office', 'i1-3': 'Team meeting', 'i1-4': 'Office desk',
+  'i2-1': 'Debate club', 'i2-2': 'Electronics mall', 'i2-3': 'Open mic', 'i2-4': 'Bank counter',
+  'a1-1': 'Coffee shop', 'a1-2': 'Co-working space', 'a1-3': 'Networking event', 'a1-4': 'Podcast studio',
+  'a2-1': 'Sales pitch', 'a2-2': 'Conference hall', 'a2-3': 'Board room', 'a2-4': 'Grand stage',
+};
+for (const lv of levels) {
+  for (const u of lv.units) {
+    u.area = UNIT_AREAS[u.id] || u.title;
+    for (const l of u.lessons) l.place = LESSON_PLACES[l.id] || l.title;
+  }
+}
+
 const lessonIndex = {};
 const unitIndex = {};
 const order = [];

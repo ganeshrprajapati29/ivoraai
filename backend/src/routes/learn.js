@@ -7,6 +7,7 @@ const { getLessonContent } = require('../services/lessonContent');
 const placement = require('../services/placement');
 const { LessonProgress, Certificate } = require('../models/Learning');
 const { notify } = require('../services/notify');
+const { saveWords } = require('../models/Vocab');
 
 const router = express.Router();
 router.use('/learn', requireAuth);
@@ -30,13 +31,14 @@ function buildPath(user, progressMap, certs) {
         const unlocked = idx <= startIdx || prevDone || !!p;
         const status = p?.status === 'completed' ? 'completed' : unlocked ? 'open' : 'locked';
         if (!nextLessonId && status === 'open' && idx >= startIdx) nextLessonId = l.id;
-        return { id: l.id, title: l.title, emoji: l.emoji, goal: l.goal, status, bestScore: p?.bestScore || 0 };
+        return { id: l.id, title: l.title, emoji: l.emoji, goal: l.goal, grammar: l.grammar, place: l.place, status, bestScore: p?.bestScore || 0 };
       });
       const done = lessons.filter((l) => l.status === 'completed').length;
       return {
         id: u.id,
         title: u.title,
         emoji: u.emoji,
+        area: u.area,
         done,
         total: lessons.length,
         certificate: certs[u.id] ? { code: certs[u.id].code } : null,
@@ -61,7 +63,7 @@ router.get(
     const next = path.nextLessonId ? lessonIndex[path.nextLessonId] : null;
     res.json({
       ...path,
-      next: next ? { id: next.id, title: next.title, emoji: next.emoji, unitTitle: next.unitTitle, levelTitle: next.levelTitle } : null,
+      next: next ? { id: next.id, title: next.title, emoji: next.emoji, place: next.place, unitTitle: next.unitTitle, levelTitle: next.levelTitle } : null,
       placementDone: req.user.placementDone,
     });
   })
@@ -119,7 +121,16 @@ router.post(
       { upsert: true }
     );
 
-    user.xp += xp;
+    user.addXp(xp);
+    user.markPractice();
+    let wordsSaved = 0;
+    if (firstCompletion) {
+      wordsSaved = await saveWords(
+        user._id,
+        (content.phrases || []).map((p) => ({ word: p.en, meaning: p.native, example: p.example })),
+        { source: 'lesson', sourceTitle: lesson.title }
+      ).catch(() => 0);
+    }
     if (firstCompletion) user.lessonsCompleted += 1;
 
     // Unit finished? → certificate
@@ -143,11 +154,12 @@ router.post(
             averageScore: avg,
           });
           user.certificates += 1;
-          user.xp += 100;
+          user.addXp(100);
         }
       }
     }
     await user.save();
+    if (passed) require('../services/referral').rewardInviterIfDue(user).catch((e) => console.warn('[referral]', e.message));
     if (certificate) {
       notify(user, {
         type: 'certificate',
@@ -161,6 +173,7 @@ router.post(
       score,
       passed,
       xpEarned: xp + (certificate ? 100 : 0),
+      wordsSaved,
       certificate: certificate ? { code: certificate.code, title: certificate.title, levelTitle: certificate.levelTitle } : null,
       user: user.toPublic(),
     });
@@ -175,7 +188,7 @@ router.post(
     const r = placement.score(req.body?.answers);
     req.user.level = r.level;
     req.user.placementDone = true;
-    req.user.xp += 20;
+    req.user.addXp(20);
     await req.user.save();
     res.json({ ...r, user: req.user.toPublic() });
   })
@@ -200,3 +213,4 @@ router.get(
 );
 
 module.exports = router;
+module.exports.buildPath = buildPath;

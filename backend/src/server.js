@@ -10,6 +10,7 @@ const callRoutes = require('./routes/calls');
 const learnRoutes = require('./routes/learn');
 const mediaRoutes = require('./routes/media');
 const { router: billingRoutes } = require('./routes/billing');
+const engageRoutes = require('./routes/engage');
 const cache = require('./cache');
 const { UPLOAD_DIR } = require('./storage');
 
@@ -39,6 +40,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api', billingRoutes);
 app.use('/api', learnRoutes);
 app.use('/api', callRoutes); // has the public /api/scenarios, so it goes before the auth-only user routes
+app.use('/api', engageRoutes);
 app.use('/api', userRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));

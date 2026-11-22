@@ -43,6 +43,9 @@ router.patch(
     if (b.onboarded === true) u.onboarded = true;
     if (['ivora', 'meera', 'arjun', 'kabir'].includes(b.tutorId)) u.tutorId = b.tutorId;
     if (typeof b.notify === 'boolean') u.notify = b.notify;
+    if (typeof b.city === 'string') u.city = b.city.trim().replace(/\s+/g, ' ').slice(0, 40) || undefined;
+    if (Number.isInteger(b.reminderHour) && b.reminderHour >= 0 && b.reminderHour <= 23) u.reminderHour = b.reminderHour;
+    if (Number.isInteger(b.reminderMinute) && b.reminderMinute >= 0 && b.reminderMinute <= 59) u.reminderMinute = b.reminderMinute;
     await u.save();
     res.json({ user: u.toPublic(), usage: todayUsage(u) });
   })
@@ -89,6 +92,7 @@ router.delete(
     await LessonProgress.deleteMany({ user: req.user._id });
     await Certificate.deleteMany({ user: req.user._id });
     await Notification.deleteMany({ user: req.user._id });
+    await require('../models/Vocab').Vocab.deleteMany({ user: req.user._id });
     await User.deleteOne({ _id: req.user._id });
     res.json({ ok: true });
   })
@@ -118,9 +122,24 @@ router.get(
       week.push({ day, minutes: Math.round(secs / 60) });
     }
 
+    const { confidenceFor } = require('../services/confidence');
+    const { Vocab } = require('../models/Vocab');
+    const [confidence, vocabTotal, vocabMastered] = await Promise.all([
+      confidenceFor(req.user),
+      Vocab.countDocuments({ user: req.user._id }),
+      Vocab.countDocuments({ user: req.user._id, mastered: true }),
+    ]);
+    // Score trend: oldest → newest, for the progress chart
+    const trend = calls
+      .slice(0, 12)
+      .reverse()
+      .map((c) => ({ date: c.createdAt, score: c.feedback?.overallScore || 0 }));
     res.json({
       user: req.user.toPublic(),
       usage: todayUsage(req.user),
+      confidence,
+      vocab: { total: vocabTotal, mastered: vocabMastered },
+      trend,
       averages: {
         overall: avg('overallScore'),
         fluency: avg('fluencyScore'),

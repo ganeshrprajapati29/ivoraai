@@ -33,12 +33,69 @@ const userSchema = new mongoose.Schema(
       day: { type: String }, // YYYY-MM-DD in IST
       seconds: { type: Number, default: 0 },
     },
+
+    // Weekly leaderboard (resets every Monday IST)
+    city: { type: String, trim: true, maxlength: 40, index: true },
+    weekly: {
+      week: { type: String }, // e.g. 2026-W47
+      xp: { type: Number, default: 0 },
+    },
+
+    // Daily reminder time (IST)
+    reminderHour: { type: Number, default: 19, min: 0, max: 23 },
+    reminderMinute: { type: Number, default: 0, min: 0, max: 59 },
+    lastReminderDay: { type: String },
+
+    // Invite a friend
+    referralCode: { type: String, unique: true, sparse: true },
+    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    referralRewarded: { type: Boolean, default: false },
+    invitedCount: { type: Number, default: 0 },
+
+    // Topics already covered in free-talk calls (so the tutor doesn't repeat itself)
+    recentTopics: { type: [String], default: [] },
+    nextOpener: { type: String, default: '' }, // follow-up question for the next call ("How did your interview go?")
   },
   { timestamps: true }
 );
 
 userSchema.methods.isPremium = function isPremium() {
   return this.plan === 'premium' && (!this.premiumUntil || this.premiumUntil > new Date());
+};
+
+/** ISO week label in IST, e.g. "2026-W47". */
+function isoWeek(date = new Date()) {
+  const d = new Date(date.getTime() + 5.5 * 3600 * 1000);
+  const day = (d.getUTCDay() + 6) % 7; // Mon=0
+  d.setUTCDate(d.getUTCDate() - day + 3);
+  const firstThu = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  const week = 1 + Math.round(((d - firstThu) / 86400000 - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+/** Adds XP to the total and to this week's leaderboard score. */
+userSchema.methods.addXp = function addXp(n) {
+  const amount = Math.max(0, Math.round(Number(n) || 0));
+  this.xp = (this.xp || 0) + amount;
+  const wk = isoWeek();
+  if (this.weekly?.week !== wk) this.weekly = { week: wk, xp: 0 };
+  this.weekly.xp += amount;
+  return amount;
+};
+
+/** Counts today as a practice day for the streak. */
+userSchema.methods.markPractice = function markPractice() {
+  const { istDay, previousDay } = require('../utils');
+  const today = istDay();
+  if (this.lastPracticeDay === today) return false;
+  this.streak = this.lastPracticeDay === previousDay(today) ? (this.streak || 0) + 1 : 1;
+  this.bestStreak = Math.max(this.bestStreak || 0, this.streak);
+  this.lastPracticeDay = today;
+  return true;
+};
+
+userSchema.methods.weeklyXp = function weeklyXp() {
+  return this.weekly?.week === isoWeek() ? this.weekly.xp : 0;
 };
 
 userSchema.methods.toPublic = function toPublic() {
@@ -66,7 +123,17 @@ userSchema.methods.toPublic = function toPublic() {
     bestStreak: this.bestStreak,
     totalMinutes: Math.round(this.totalSeconds / 60),
     totalCalls: this.totalCalls,
+    city: this.city || null,
+    weeklyXp: this.weeklyXp(),
+    reminderHour: this.reminderHour ?? 19,
+    reminderMinute: this.reminderMinute ?? 0,
+    referralCode: this.referralCode || null,
+    referred: !!this.referredBy,
+    nextOpener: this.nextOpener || '',
+    createdAt: this.createdAt,
   };
 };
 
-module.exports = mongoose.model('User', userSchema);
+const User = mongoose.models.User || mongoose.model('User', userSchema);
+module.exports = User;
+module.exports.isoWeek = isoWeek;

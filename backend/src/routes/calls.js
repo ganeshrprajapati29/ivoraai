@@ -13,6 +13,8 @@ const { getTutor, publicRoster } = require('../services/tutors');
 const { notify } = require('../services/notify');
 const { createSimliSessionToken } = require('../services/simli');
 const { todayUsage } = require('./user');
+const { saveWords } = require('../models/Vocab');
+const { confidenceFor } = require('../services/confidence');
 
 const router = express.Router();
 
@@ -74,8 +76,25 @@ router.post(
 
     const [simliToken, openai] = await Promise.all([
       createSimliSessionToken({ maxSessionLength: allowedSeconds + 15, faceId: tutor.faceId }),
-      createRealtimeClientSecret({ user, scenario, safetyId, extra: { memories, lesson, lessonContent, tutor, mode } }),
+      createRealtimeClientSecret({
+        user,
+        scenario,
+        safetyId,
+        extra: {
+          memories,
+          lesson,
+          lessonContent,
+          tutor,
+          mode,
+          followUp: mode === 'talk' ? user.nextOpener || '' : '',
+          recentTopics: (user.recentTopics || []).slice(-5),
+        },
+      }),
     ]);
+    if (mode === 'talk' && user.nextOpener) {
+      user.nextOpener = '';
+      await user.save();
+    }
 
     const call = await CallSession.create({
       user: user._id,
@@ -148,6 +167,11 @@ router.post(
     // XP: 10 per minute spoken + bonus for good score
     const spokeTurns = transcript.filter((t) => t.role === 'user').length;
     call.xpEarned = spokeTurns ? Math.round((duration / 60) * 10 + (call.feedback.overallScore || 0) / 10) : 0;
+    try {
+      call.wordsSaved = await saveWords(req.user._id, call.feedback.newWords, { source: 'call', sourceTitle: scenario.title });
+    } catch {
+      call.wordsSaved = 0;
+    }
     await call.save();
 
     // Update user stats, usage and streak
@@ -157,15 +181,14 @@ router.post(
     user.usage.seconds += duration;
     user.totalSeconds += duration;
     user.totalCalls += 1;
-    user.xp += call.xpEarned;
-    if (spokeTurns > 0 && user.lastPracticeDay !== today) {
-      user.streak = user.lastPracticeDay === previousDay(today) ? user.streak + 1 : 1;
-      user.bestStreak = Math.max(user.bestStreak, user.streak);
-      user.lastPracticeDay = today;
-    }
+    user.addXp(call.xpEarned);
+    if (spokeTurns > 0) user.markPractice();
+    if (call.feedback.followUp) user.nextOpener = call.feedback.followUp;
+    if (call.feedback.topic) user.recentTopics = [...(user.recentTopics || []), call.feedback.topic].slice(-8);
     await user.save();
+    if (spokeTurns > 0) require('../services/referral').rewardInviterIfDue(user).catch((e) => console.warn('[referral]', e.message));
 
-    res.json({ call: serialise(call), user: user.toPublic() });
+    res.json({ call: serialise(call), user: user.toPublic(), confidence: await confidenceFor(user).catch(() => null) });
   })
 );
 
@@ -227,7 +250,7 @@ router.get(
   asyncH(async (req, res) => {
     const call = await CallSession.findOne({ _id: req.params.id, user: req.user._id });
     if (!call) return res.status(404).json({ error: 'Call not found' });
-    res.json({ call: serialise(call) });
+    res.json({ call: serialise(call), confidence: await confidenceFor(req.user).catch(() => null) });
   })
 );
 
@@ -240,6 +263,7 @@ function serialise(call) {
     date: call.createdAt,
     durationSeconds: call.durationSeconds,
     xpEarned: call.xpEarned,
+    wordsSaved: call.wordsSaved || 0,
     feedback: call.feedback,
     transcript: call.transcript,
   };

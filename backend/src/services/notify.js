@@ -73,27 +73,50 @@ const REMINDERS = [
   ['New words are waiting 📚', 'Open today\'s lesson and learn 5 useful phrases.'],
 ];
 
+/** Sends each learner one reminder a day at the time they picked (IST), unless they already practised. */
 async function runDailyReminders() {
-  const now = new Date(Date.now() + 5.5 * 3600 * 1000); // IST
-  if (now.getUTCHours() !== 19) return;
+  const now = new Date(Date.now() + 5.5 * 3600 * 1000); // IST clock
+  const hour = now.getUTCHours();
+  const minute = now.getUTCMinutes();
   const today = istDay();
-  const lockKey = `reminders:${today}`;
-  if ((await cache.hit(lockKey, 86400)) > 1) return; // once per day across restarts
   const User = mongoose.model('User');
-  const users = await User.find({ onboarded: true, notify: { $ne: false }, lastPracticeDay: { $ne: today } }).limit(5000);
-  let i = 0;
+  // Everyone whose reminder time has passed today (within the last 2 hours) and who hasn't been reminded yet
+  const nowMin = hour * 60 + minute;
+  const users = await User.find({
+    onboarded: true,
+    notify: { $ne: false },
+    lastPracticeDay: { $ne: today },
+    lastReminderDay: { $ne: today },
+  })
+    .select('name streak reminderHour reminderMinute fcmTokens notify tutorId nextOpener lastReminderDay')
+    .limit(20000);
+  let sent = 0;
   for (const u of users) {
-    const [title, body] =
-      u.streak > 0
-        ? [`Don't lose your ${u.streak}-day streak 🔥`, 'Practise for just 5 minutes before midnight to keep it.']
-        : REMINDERS[(i++ + new Date().getDate()) % REMINDERS.length];
+    const at = (u.reminderHour ?? 19) * 60 + (u.reminderMinute ?? 0);
+    if (nowMin < at || nowMin - at > 120) continue;
+    const claimed = await User.updateOne({ _id: u._id, lastReminderDay: { $ne: today } }, { lastReminderDay: today });
+    if (!claimed.modifiedCount) continue;
+    const first = (u.name || '').split(' ')[0];
+    let title;
+    let body;
+    if (u.streak > 0) {
+      [title, body] = [`Don't lose your ${u.streak}-day streak 🔥`, `${first ? first + ', p' : 'P'}ractise for just 5 minutes before midnight to keep it.`];
+    } else if (u.nextOpener) {
+      [title, body] = ['Your tutor has a question for you 👋', u.nextOpener];
+    } else {
+      [title, body] = REMINDERS[(sent + new Date().getDate()) % REMINDERS.length];
+    }
     await notify(u, { type: u.streak > 0 ? 'streak' : 'reminder', title, body, link: 'home' });
+    sent++;
   }
-  console.log(`[notify] daily reminders sent to ${users.length} learners`);
+  if (sent) console.log(`[notify] ${sent} daily reminders sent`);
+  return sent;
 }
 
 function startScheduler() {
-  setInterval(() => runDailyReminders().catch((e) => console.warn('[notify] reminders', e.message)), 10 * 60 * 1000);
+  const tick = () => runDailyReminders().catch((e) => console.warn('[notify] reminders', e.message));
+  setInterval(tick, 5 * 60 * 1000);
+  setTimeout(tick, 30 * 1000);
 }
 
 module.exports = { Notification, notify, pushEnabled, startScheduler, runDailyReminders };

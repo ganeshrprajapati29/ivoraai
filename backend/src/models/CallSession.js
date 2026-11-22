@@ -34,6 +34,7 @@ const callSessionSchema = new mongoose.Schema(
           _id: false,
           original: String,
           corrected: String,
+          natural: String,
           explanation: String,
         },
       ],
@@ -47,7 +48,10 @@ const callSessionSchema = new mongoose.Schema(
       ],
       tips: [String],
       memory: String,
+      followUp: String,
+      topic: String,
     },
+    wordsSaved: { type: Number, default: 0 },
     xpEarned: { type: Number, default: 0 },
   },
   { timestamps: true }
