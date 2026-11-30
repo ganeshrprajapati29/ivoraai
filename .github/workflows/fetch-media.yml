@@ -1,0 +1,28 @@
+name: Fetch media (voice orb video)
+# One-time helper: downloads the voice-chat orb animation, makes small app/server copies and commits them.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download + compress
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          curl -fsSL -o /tmp/orb.mp4 "https://assets.mixkit.co/videos/51105/51105-720.mp4"
+          ffprobe -v error -show_entries format=duration:stream=width,height -of csv=p=0 /tmp/orb.mp4
+          mkdir -p backend/public/voice app/assets/video
+          # square crop from the centre, 360px, muted, loop-friendly
+          ffmpeg -v error -y -i /tmp/orb.mp4 -an -vf "crop='min(iw,ih)':'min(iw,ih)',scale=360:360,fps=24" -c:v libx264 -preset slow -crf 27 -pix_fmt yuv420p -movflags +faststart backend/public/voice/orb.mp4
+          cp backend/public/voice/orb.mp4 app/assets/video/voice_orb.mp4
+          ffmpeg -v error -y -ss 1 -i backend/public/voice/orb.mp4 -frames:v 1 -q:v 3 app/assets/video/voice_orb_poster.jpg
+          ls -la backend/public/voice app/assets/video/voice_orb*
+      - name: Commit
+        run: |
+          git config user.name "ivora-ci"; git config user.email "ci@ivora.ai"
+          git add backend/public/voice/orb.mp4 app/assets/video/voice_orb.mp4 app/assets/video/voice_orb_poster.jpg
+          git commit -m "Add voice chat orb animation (Mixkit 51105)" || echo "nothing to commit"
+          git push
