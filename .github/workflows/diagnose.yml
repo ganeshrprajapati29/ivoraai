@@ -32,25 +32,18 @@ jobs:
       - name: Collect
         run: |
           $SSH "$TARGET" 'bash -s' > out.txt 2>&1 <<'REMOTE' || true
-          cd /opt/ivora
-          echo "== settings"
-          grep -E "^(OTP_DEV_MODE|APITXT_METHOD)=" backend/.env
-          U=$(grep "^APITXT_SEND_URL=" backend/.env | cut -d= -f2-)
-          echo "send url set: $([ -n "$U" ] && echo yes || echo NO)  length=${#U}"
-          echo "send url shape: $(echo "$U" | sed -E 's#^(https?://[^/?]+)([^?]*).*#\1\2#')"
-          echo "query params: $(echo "$U" | grep -oE '[?&][^=&]+=' | tr -d '?&=' | tr '\n' ' ')"
-          echo "placeholders used: $(echo "$U" | grep -oE '\{[A-Z_]+\}' | tr '\n' ' ')"
-          K=$(grep "^APITXT_API_KEY=" backend/.env | cut -d= -f2-); echo "api key set: $([ -n "$K" ] && echo yes || echo NO)"
-          echo "== containers"
-          docker compose -p ivora ps --format '{{.Service}} {{.State}}'
-          echo "== apitxt access check (invalid number, nothing is sent)"
-          AK=$(grep "^APITXT_API_KEY=" backend/.env | cut -d= -f2-)
-          echo "→ $(curl -sS -m 20 -X POST https://apitxt.com/api/sendOTP --data-urlencode "authkey=$AK" -d mobile=1 -d otp=000000 -d channel=whatsapp -d country=91 -w '  HTTP %{http_code}' | head -c 300)"
-          echo "== otp log"
-          docker compose -p ivora logs --since 24h backend 2>&1 | grep -iE "otp|apitxt" | tail -40
-          echo "== recent errors"
-          docker compose -p ivora logs --since 24h backend 2>&1 | grep -iE "error" | tail -15
+          echo "== host"; hostname; uname -r; df -h / | tail -1; free -m | head -2
+          echo "== ivoraai.io DNS"; getent hosts ivoraai.io www.ivoraai.io admin.ivoraai.io api.ivoraai.io
+          echo "== nginx sites mentioning ivoraai"; grep -rln "ivoraai" /etc/nginx 2>/dev/null
+          for f in $(grep -rln "ivoraai" /etc/nginx 2>/dev/null); do echo "--- $f"; grep -nE "server_name|listen|root|proxy_pass|location|ssl_certificate " "$f"; done
+          echo "== all nginx server_names"; grep -rhoE "server_name [^;]+" /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | sort -u
+          echo "== listening"; ss -ltnp 2>/dev/null | awk '{print $4, $6}' | sort -u | head -40
+          echo "== docker"; docker ps --format '{{.Names}} | {{.Image}} | {{.Ports}}' 2>/dev/null
+          echo "== pm2"; (pm2 ls 2>/dev/null || sudo -u root pm2 ls 2>/dev/null) | head -30
+          echo "== systemd node/web services"; systemctl list-units --type=service --state=running 2>/dev/null | grep -iE "node|pm2|admin|ivora|php|apache" | head
+          echo "== certs"; ls /etc/letsencrypt/live 2>/dev/null
+          echo "== web roots"; ls -la /var/www 2>/dev/null; ls /opt 2>/dev/null
+          echo "== ivora app"; cd /opt/ivora && docker compose -p ivora ps --format '{{.Service}} {{.State}}'
           REMOTE
           cat out.txt
-          # Show as annotations (GitHub hides any secret values automatically)
-          grep -v '^\s*$' out.txt | head -90 | cut -c1-400 | awk 'BEGIN{ORS=" ⏎ "}{print}' | fold -w 3500 | sed -e '$a\' | while IFS= read -r l; do echo "::warning::$l"; done
+          grep -v '^\s*$' out.txt | head -150 | cut -c1-300 | awk 'BEGIN{ORS=" ⏎ "}{print}' | fold -w 3500 | sed -e '$a\' | while IFS= read -r l; do echo "::warning::$l"; done
