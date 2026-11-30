@@ -54,6 +54,8 @@ jobs:
         run: |
           set -o pipefail
           URL="$API_BASE_URL"
+          # Main domain (served by the same backend since the ivoraai.io move)
+          if [ -z "$URL" ] && curl -fsS -m 15 https://api.ivoraai.io/health >/dev/null 2>&1; then URL="https://api.ivoraai.io"; fi
           if [ -z "$URL" ] && [ -n "$DOMAIN" ]; then URL="https://$DOMAIN"; fi
           if [ -z "$URL" ] && [[ "$VPS_HOST" =~ ^[0-9.]+$ ]]; then URL="https://${VPS_HOST//./-}.sslip.io"; fi
           if [ -n "$URL" ]; then ARGS="--dart-define=API_BASE_URL=$URL"; NAME=ivora-ai.apk; echo "::notice::Live APK for $URL"
