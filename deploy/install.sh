@@ -77,6 +77,12 @@ add OTP_DEV_MODE false
 add FREE_DAILY_MINUTES 5
 add PREMIUM_DAILY_MINUTES 60
 add MAX_CALL_SECONDS 900
+# Admin console password: from GitHub secret ADMIN_PASSWORD, else one generated once and kept on the server
+if ! grep -qE '^ADMIN_PASSWORD=.{8,}' "$ENV_FILE"; then
+  [ -s "$STATE_DIR/admin_password" ] || { head -c 18 /dev/urandom | base64 | tr -d '/+=' | head -c 20 > "$STATE_DIR/admin_password"; chmod 600 "$STATE_DIR/admin_password"; }
+  sed -i '/^ADMIN_PASSWORD=/d' "$ENV_FILE"
+  echo "ADMIN_PASSWORD=$(cat "$STATE_DIR/admin_password")" >> "$ENV_FILE"
+fi
 chmod 600 "$ENV_FILE"
 
 if ! command -v docker >/dev/null; then
@@ -146,6 +152,70 @@ NGINX
     command -v certbot >/dev/null || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot python3-certbot-nginx; }
     certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect \
       || echo "::warning::certbot failed — check that $DOMAIN points to this server and port 80 is open."
+  fi
+fi
+
+# ---- Extra domains (ivoraai.io, admin., api.) → this backend; replaces the old site on those names ----
+EXTRA=$(grep -E '^EXTRA_DOMAINS=' "$ENV_FILE" | cut -d= -f2- || true)
+if [ "$MODE" = nginx ] && [ -n "$EXTRA" ]; then
+  # Only names that really point at this server (otherwise certbot fails for all of them)
+  NAMES=""
+  for d in $EXTRA; do
+    ip=$(getent ahostsv4 "$d" | awk 'NR==1{print $1}')
+    if [ "$ip" = "$PUBLIC_IP" ]; then NAMES="$NAMES $d"; else echo "::warning::$d points to '${ip:-nothing}', not $PUBLIC_IP — skipped"; fi
+  done
+  NAMES=$(echo $NAMES)
+  if [ -n "$NAMES" ]; then
+    # Move any other site that answers for these names out of the way (kept as a backup, never deleted)
+    BK=/root/ivora-nginx-backup/$(date +%Y%m%d-%H%M%S)
+    for f in /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf; do
+      [ -e "$f" ] || continue
+      case "$f" in */ivora.conf|*/ivora-domains.conf) continue;; esac
+      for d in $NAMES; do
+        if grep -qE "server_name[^;]*[[:space:]]$d([[:space:];]|$)" "$f" 2>/dev/null; then
+          mkdir -p "$BK"; cp -a "$f" "$BK/"; rm -f "$f"; echo "Old site config moved to $BK: $(basename "$f")"; break
+        fi
+      done
+    done
+    DCONF=/etc/nginx/conf.d/ivora-domains.conf
+    if ! grep -q "ssl_certificate" "$DCONF" 2>/dev/null || ! grep -q "server_name $NAMES;" "$DCONF"; then
+      cat > "$DCONF" <<NGINX
+# Ivora AI — admin console + API on the main domains (added by deploy/install.sh)
+server {
+    listen 80;
+    server_name $NAMES;
+    client_max_body_size 50m;
+    location / {
+        proxy_pass http://127.0.0.1:$LOCAL_PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 300s;
+    }
+}
+NGINX
+      if nginx -t 2>/tmp/ivora-nginx-test; then
+        systemctl reload nginx
+        CERTARGS=""; for d in $NAMES; do CERTARGS="$CERTARGS -d $d"; done
+        command -v certbot >/dev/null || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot python3-certbot-nginx; }
+        certbot --nginx --cert-name ivora-domains $CERTARGS --non-interactive --agree-tos --register-unsafely-without-email --redirect --expand \
+          || echo "::warning::certbot failed for $NAMES"
+      else
+        cat /tmp/ivora-nginx-test
+        rm -f "$DCONF"
+        [ -d "$BK" ] && cp -a "$BK"/* /etc/nginx/sites-enabled/ 2>/dev/null
+        nginx -t && systemctl reload nginx
+        echo "::warning::nginx rejected the domains config — old sites restored"
+      fi
+    fi
+    for d in $NAMES; do
+      code=$(curl -s -o /dev/null -w '%{http_code}' "https://$d/health" || true)
+      echo "https://$d/health → $code"
+    done
+    echo "ADMIN_URL=https://$(echo $NAMES | awk '{print $1}')/admin/"
   fi
 fi
 

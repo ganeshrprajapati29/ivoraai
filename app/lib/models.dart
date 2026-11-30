@@ -235,11 +235,19 @@ class Phrase {
 
 class QuizItem {
   final String type, question, explanation;
-  final String? text, audioText;
-  final List<String> options;
+  final String? text, audioText, sentence;
+  final List<String> options, words;
+  final List<MapEntry<String, String>> pairs;
   final int answer;
   QuizItem.fromJson(Map<String, dynamic> j)
-      : type = j['type'] ?? 'mcq',
+      : sentence = j['sentence'],
+        words = _sl(j['words']),
+        pairs = ((j['pairs'] as List?) ?? [])
+            .whereType<Map>()
+            .map((p) => MapEntry('${p['en'] ?? ''}', '${p['native'] ?? ''}'))
+            .where((e) => e.key.isNotEmpty && e.value.isNotEmpty)
+            .toList(),
+        type = j['type'] ?? 'mcq',
         question = j['question'] ?? '',
         explanation = j['explanation'] ?? '',
         text = j['text'],

@@ -46,8 +46,35 @@ class RootGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     if (s.booting) return const SplashScreen();
+    if (s.maintenance) return MaintenanceScreen(message: s.maintenanceMessage, onRetry: s.loadAppConfig);
     if (!s.loggedIn) return const WelcomeScreen();
     if (!(s.user?.onboarded ?? false)) return const NameScreen();
     return const HomeShell();
   }
+}
+
+
+/// Shown while the admin panel has maintenance mode on.
+class MaintenanceScreen extends StatelessWidget {
+  final String message;
+  final Future<void> Function() onRetry;
+  const MaintenanceScreen({super.key, required this.message, required this.onRetry});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(children: [
+              const Spacer(),
+              Image.asset('assets/illus/ai_tutor.webp', height: 150),
+              const SizedBox(height: 24),
+              Text('We\'ll be right back', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+              Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+              const Spacer(),
+              FilledButton(onPressed: onRetry, child: const Text('Try again')),
+            ]),
+          ),
+        ),
+      );
 }

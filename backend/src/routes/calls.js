@@ -12,6 +12,8 @@ const cache = require('../cache');
 const { getTutor, publicRoster } = require('../services/tutors');
 const { notify } = require('../services/notify');
 const { createSimliSessionToken } = require('../services/simli');
+const did = require('../services/did');
+const { settingsNow } = require('../services/settings');
 const { todayUsage } = require('./user');
 const { saveWords } = require('../models/Vocab');
 const { confidenceFor } = require('../services/confidence');
@@ -61,7 +63,10 @@ router.post(
           : getScenario(req.body?.scenarioId);
     const tutor = getTutor(req.body?.tutorId || user.tutorId);
     // The welcome call is free and doesn't use daily minutes
-    const allowedSeconds = onboarding ? 420 : Math.min(usage.remainingSeconds, config.plans.maxCallSeconds);
+    const limits = settingsNow().limits;
+    const allowedSeconds = onboarding ? limits.welcomeCallSeconds || 420 : Math.min(usage.remainingSeconds, limits.maxCallSeconds || config.plans.maxCallSeconds);
+    // Which talking face: Simli (lip-sync to OpenAI's voice) or D-ID (speaks the tutor's text in an Indian-English voice)
+    const avatarProvider = mode === 'voice' ? 'none' : tutor.provider === 'did' ? 'did' : 'simli';
     const safetyId = crypto.createHash('sha256').update(String(user._id)).digest('hex');
 
     // Memory: what the learner shared in recent calls
@@ -82,7 +87,7 @@ router.post(
 
     const [simliToken, openai] = await Promise.all([
       // Voice chat is audio only: no avatar session needed (faster, cheaper)
-      mode === 'voice' ? Promise.resolve(null) : createSimliSessionToken({ maxSessionLength: allowedSeconds + 15, faceId: tutor.faceId }),
+      avatarProvider === 'simli' ? createSimliSessionToken({ maxSessionLength: allowedSeconds + 15, faceId: tutor.simliFaceId }) : Promise.resolve(null),
       createRealtimeClientSecret({
         user,
         scenario,
@@ -96,6 +101,7 @@ router.post(
           followUp: mode === 'talk' ? user.nextOpener || '' : '',
           recentTopics: (user.recentTopics || []).slice(-5),
           audience,
+          textOnly: avatarProvider === 'did',
         },
       }),
     ]);
@@ -113,6 +119,9 @@ router.post(
       audience: audience?.id,
       allowedSeconds,
     });
+    if (avatarProvider === 'did') {
+      await cache.set(`did:${call._id}`, { agentId: tutor.didAgentId, voice: tutor.didVoice }, allowedSeconds + 600);
+    }
 
     res.json({
       callId: call._id,
@@ -122,6 +131,7 @@ router.post(
         : { id: scenario.id, title: scenario.title, emoji: scenario.emoji },
       lessonId: lesson?.id || null,
       simli: simliToken ? { sessionToken: simliToken } : null,
+      avatar: { provider: avatarProvider },
       audience: audience ? { id: audience.id, title: audience.title, emoji: audience.emoji, starters: audience.starters } : null,
       voice: openai.voice,
       openai: { clientSecret: openai.value, model: openai.model },
@@ -130,6 +140,62 @@ router.post(
       tutorName: tutor.name,
       tutorId: tutor.id,
     });
+  })
+);
+
+// ---------- D-ID face (proxied so the D-ID key stays on the server) ----------
+async function didState(req) {
+  const call = await CallSession.findOne({ _id: req.params.id, user: req.user._id }).select('_id status').lean();
+  if (!call) throw Object.assign(new Error('Call not found'), { status: 404, expose: true });
+  const st = await cache.get(`did:${call._id}`);
+  if (!st?.agentId) throw Object.assign(new Error('This call has no D-ID avatar'), { status: 400, expose: true });
+  return { key: `did:${call._id}`, st };
+}
+// POST /api/calls/:id/did/stream → { offer, iceServers }
+router.post(
+  '/calls/:id/did/stream',
+  asyncH(async (req, res) => {
+    const { key, st } = await didState(req);
+    const s = await did.createStream(st.agentId);
+    await cache.set(key, { ...st, streamId: s.id, sessionId: s.sessionId }, 3600);
+    res.json({ offer: s.offer, iceServers: s.iceServers });
+  })
+);
+// POST /api/calls/:id/did/sdp { answer: { type, sdp } }
+router.post(
+  '/calls/:id/did/sdp',
+  asyncH(async (req, res) => {
+    const { st } = await didState(req);
+    await did.sendAnswer(st.agentId, st.streamId, st.sessionId, req.body?.answer || {});
+    res.json({ ok: true });
+  })
+);
+// POST /api/calls/:id/did/ice { candidate, sdpMid, sdpMLineIndex } (empty = gathering done)
+router.post(
+  '/calls/:id/did/ice',
+  asyncH(async (req, res) => {
+    const { st } = await didState(req);
+    await did.sendIce(st.agentId, st.streamId, st.sessionId, req.body || {}).catch(() => null);
+    res.json({ ok: true });
+  })
+);
+// POST /api/calls/:id/did/say { text } — the tutor's reply, spoken by the avatar
+router.post(
+  '/calls/:id/did/say',
+  asyncH(async (req, res) => {
+    const { st } = await didState(req);
+    const r = await did.speak(st.agentId, st.streamId, st.sessionId, req.body?.text, st.voice);
+    res.json({ ok: true, duration: r?.duration || null });
+  })
+);
+// DELETE /api/calls/:id/did
+router.delete(
+  '/calls/:id/did',
+  asyncH(async (req, res) => {
+    const { key, st } = await didState(req).catch(() => ({}));
+    if (st?.streamId) await did.close(st.agentId, st.streamId, st.sessionId);
+    if (key) await cache.del(key);
+    res.json({ ok: true });
   })
 );
 

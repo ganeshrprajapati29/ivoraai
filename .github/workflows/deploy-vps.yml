@@ -102,6 +102,14 @@ jobs:
             [ -n "$RAZORPAY_KEY_SECRET" ] && echo "RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}"
             [ -n "$RAZORPAY_WEBHOOK_SECRET" ] && echo "RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}"
             [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && echo "FIREBASE_SERVICE_ACCOUNT_B64=$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 -w0)"
+            # D-ID talking avatar (optional — Simli is used when these are empty)
+            for v in DID_API_KEY DID_AGENT_ID_FEMALE DID_AGENT_ID_MALE DID_AGENT_ID_IVORA DID_AGENT_ID_MEERA DID_AGENT_ID_ARJUN DID_AGENT_ID_KABIR DID_VOICE_FEMALE DID_VOICE_MALE AVATAR_PROVIDER; do [ -n "${!v}" ] && echo "$v=${!v}"; done
+            # Admin console (https://ivoraai.io/admin)
+            echo "ADMIN_EMAIL=${ADMIN_EMAIL:-admin@ivoraai.io}"
+            [ -n "$ADMIN_PASSWORD" ] && echo "ADMIN_PASSWORD=${ADMIN_PASSWORD}"
+            [ -n "$ADMIN_RESET_PASSWORD" ] && echo "ADMIN_RESET_PASSWORD=${ADMIN_RESET_PASSWORD}"
+            echo "EXTRA_DOMAINS=${EXTRA_DOMAINS:-ivoraai.io www.ivoraai.io admin.ivoraai.io api.ivoraai.io}"
+            echo "APP_VERSION=${GITHUB_SHA::7}"
             true
           } > backend/.env
         env:
@@ -122,6 +130,20 @@ jobs:
           RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
           RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DID_API_KEY: ${{ secrets.DID_API_KEY }}
+          DID_AGENT_ID_FEMALE: ${{ secrets.DID_AGENT_ID_FEMALE }}
+          DID_AGENT_ID_MALE: ${{ secrets.DID_AGENT_ID_MALE }}
+          DID_AGENT_ID_IVORA: ${{ secrets.DID_AGENT_ID_IVORA }}
+          DID_AGENT_ID_MEERA: ${{ secrets.DID_AGENT_ID_MEERA }}
+          DID_AGENT_ID_ARJUN: ${{ secrets.DID_AGENT_ID_ARJUN }}
+          DID_AGENT_ID_KABIR: ${{ secrets.DID_AGENT_ID_KABIR }}
+          DID_VOICE_FEMALE: ${{ secrets.DID_VOICE_FEMALE }}
+          DID_VOICE_MALE: ${{ secrets.DID_VOICE_MALE }}
+          AVATAR_PROVIDER: ${{ secrets.AVATAR_PROVIDER }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_RESET_PASSWORD: ${{ secrets.ADMIN_RESET_PASSWORD }}
+          EXTRA_DOMAINS: ${{ secrets.EXTRA_DOMAINS }}
 
       - name: Upload code to VPS
         env:

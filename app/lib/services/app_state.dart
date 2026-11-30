@@ -17,6 +17,20 @@ class AppState extends ChangeNotifier {
   List<Tutor> tutors = [];
   int unread = 0;
 
+  /// Live config from the admin panel: features on/off, announcement, maintenance.
+  Map<String, dynamic> appConfig = const {};
+  bool feature(String key) => (appConfig['features'] as Map?)?[key] != false;
+  String get announcement => '${(appConfig['app'] as Map?)?['announcement'] ?? ''}'.trim();
+  bool get maintenance => (appConfig['app'] as Map?)?['maintenance'] == true;
+  String get maintenanceMessage => '${(appConfig['app'] as Map?)?['maintenanceMessage'] ?? 'Ivora is getting an upgrade. Please try again soon.'}';
+
+  Future<void> loadAppConfig() async {
+    try {
+      appConfig = Map<String, dynamic>.from(await api.get('/api/app-config'));
+      notifyListeners();
+    } catch (_) {}
+  }
+
   /// In-app destination requested by a tapped notification ("learn", "wallet", "certificates"…).
   String? pendingLink;
   void openLink(String link) {
@@ -38,6 +52,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> boot() async {
+    await loadAppConfig().timeout(const Duration(seconds: 6), onTimeout: () {});
     try {
       api.token = await _storage.read(key: _tokenKey);
       if (api.token != null) {

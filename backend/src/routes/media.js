@@ -74,6 +74,7 @@ router.get(
   asyncH(async (req, res) => {
     const c = await Certificate.findOne({ code: String(req.params.code).toUpperCase() }).lean();
     if (!c) return res.status(404).send('<h1 style="font-family:sans-serif">Certificate not found</h1>');
+    if (c.revoked) return res.status(410).send('<h1 style="font-family:sans-serif">This certificate has been revoked</h1>');
     const date = new Date(c.issuedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

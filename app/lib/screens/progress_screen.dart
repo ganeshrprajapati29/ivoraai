@@ -75,7 +75,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               Panel(child: ConfidenceMeter(c: p.confidence!)),
               const SizedBox(height: 14),
             ],
-            if (_board != null) ...[
+            if (_board != null && context.read<AppState>().feature('leaderboard')) ...[
               _boardCard(_board!),
               const SizedBox(height: 14),
             ],

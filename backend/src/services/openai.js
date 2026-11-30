@@ -30,11 +30,15 @@ const ONBOARDING_TOOL = {
   },
 };
 
+const ai = () => require('./settings').settingsNow().ai;
+
 function persona(tutor) {
   const t = tutor || { name: 'Ivora', style: 'Warm, encouraging and patient.' };
   return [
     `You are ${t.name}, an English speaking coach inside the Ivora AI app. You are an AI tutor (never claim to be a human). Personality: ${t.style}`,
-    `Accent and voice: speak clear, friendly Indian English — the natural accent of a well-spoken Indian teacher — at a relaxed pace.`,
+    `Accent and voice: ${ai().accent}`,
+    `Use simple, everyday words first. Explain like a patient Indian teacher; anyone — a child, a homemaker, a student or a professional — should be able to follow you.`,
+    ...(ai().extraRules ? [ai().extraRules] : []),
   ];
 }
 
@@ -132,18 +136,20 @@ async function createRealtimeClientSecret({ user, scenario, safetyId, extra = {}
     expires_after: { anchor: 'created_at', seconds: 600 },
     session: {
       type: 'realtime',
-      model: config.openai.realtimeModel,
+      model: ai().realtimeModel || config.openai.realtimeModel,
       instructions: buildTutorInstructions(user, scenario, extra),
+      // D-ID face: the tutor answers in text and D-ID speaks it (Indian-English Microsoft voice) with lip-sync
+      ...(extra.textOnly ? { output_modalities: ['text'] } : {}),
       ...(onboarding ? { tools: [ONBOARDING_TOOL], tool_choice: 'auto' } : {}),
       audio: {
         input: {
           // No fixed language: learners may mix Hindi/Hinglish with English
-          transcription: { model: config.openai.transcribeModel },
+          transcription: { model: ai().transcribeModel || config.openai.transcribeModel },
           // semantic VAD replies as soon as the learner has finished their thought (fast, fewer interruptions)
-          turn_detection: { type: 'semantic_vad', eagerness: 'high', interrupt_response: true, create_response: true },
+          turn_detection: { type: 'semantic_vad', eagerness: ai().eagerness || 'high', interrupt_response: true, create_response: true },
           noise_reduction: { type: 'near_field' },
         },
-        output: { voice: extra.tutor?.voice || config.openai.voice },
+        ...(extra.textOnly ? {} : { output: { voice: extra.tutor?.voice || config.openai.voice } }),
       },
     },
   };
@@ -162,7 +168,7 @@ async function createRealtimeClientSecret({ user, scenario, safetyId, extra = {}
   if (!res.ok || !data.value) {
     throw providerError('openai', res.status, data);
   }
-  return { value: data.value, expiresAt: data.expires_at, model: config.openai.realtimeModel, voice: extra.tutor?.voice || config.openai.voice };
+  return { value: data.value, expiresAt: data.expires_at, model: ai().realtimeModel || config.openai.realtimeModel, voice: extra.tutor?.voice || config.openai.voice };
 }
 
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
@@ -207,7 +213,7 @@ Give at most 6 corrections (most important first) and 5 newWords. Be fair: short
     method: 'POST',
     headers: { Authorization: `Bearer ${config.openai.apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: config.openai.feedbackModel,
+      model: ai().feedbackModel || config.openai.feedbackModel,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: system },
@@ -255,7 +261,7 @@ async function suggestReplies({ user, tutorLine, lessonTitle }) {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.openai.apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: config.openai.feedbackModel,
+      model: ai().feedbackModel || config.openai.feedbackModel,
       response_format: { type: 'json_object' },
       temperature: 0.7,
       messages: [

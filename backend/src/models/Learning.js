@@ -25,6 +25,8 @@ const certificateSchema = new mongoose.Schema(
     learnerName: String,
     averageScore: Number,
     issuedAt: { type: Date, default: Date.now },
+    revoked: { type: Boolean, default: false },
+    revokedReason: String,
   },
   { timestamps: true }
 );

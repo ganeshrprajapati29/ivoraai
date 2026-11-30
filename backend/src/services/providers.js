@@ -11,6 +11,12 @@ function classify(provider, status, data) {
     if (status === 401 || text.includes('invalid_api_key')) return 'invalid_key';
     if (status === 429) return 'rate_limited';
   }
+  if (provider === 'did') {
+    if (status === 401 || status === 403 && text.includes('authoriz')) return 'invalid_key';
+    if (text.includes('concurrency')) return 'busy';
+    if (status === 402 || text.includes('credit') || text.includes('insufficient')) return 'no_credits';
+    if (status === 404 || text.includes('agent')) return 'invalid_agent';
+  }
   if (provider === 'simli') {
     if (status === 401 || status === 403 || text.includes('invalid_api_key')) return 'invalid_key';
     if (status === 402 || text.includes('credit') || text.includes('quota')) return 'no_credits';
@@ -22,6 +28,7 @@ function classify(provider, status, data) {
 const MESSAGES = {
   openai: 'Your AI tutor is not available right now. Please try again in a little while.',
   simli: 'The video tutor is not available right now. Please try again in a little while.',
+  did: 'The video tutor is not available right now. Please try again in a little while.',
 };
 
 /** Records the failure and returns an Error the API can show to the learner (HTTP 503). */
@@ -37,7 +44,7 @@ function markOk(provider) {
 }
 
 function status() {
-  return { openai: last.openai?.reason || 'ok', simli: last.simli?.reason || 'ok', details: last };
+  return { openai: last.openai?.reason || 'ok', simli: last.simli?.reason || 'ok', did: process.env.DID_API_KEY ? last.did?.reason || 'ok' : 'not_configured', details: last };
 }
 
 /** Live check of both accounts (used by /health?deep=1 and the CI test). Costs ~1 token. */
@@ -71,6 +78,20 @@ async function deepCheck() {
   } catch {
     out.simli = 'unreachable';
   }
+  if (process.env.DID_API_KEY) {
+    try {
+      const k = process.env.DID_API_KEY;
+      const r = await fetch(`${(process.env.DID_API_URL || 'https://api.d-id.com').replace(/\/$/, '')}/credits`, {
+        headers: { Authorization: k.startsWith('Basic ') ? k : `Basic ${k}`, accept: 'application/json' },
+        signal: AbortSignal.timeout(15000),
+      });
+      const d = await r.json().catch(() => ({}));
+      out.did = r.ok ? ((d.remaining ?? 1) > 0 ? 'ok' : 'no_credits') : classify('did', r.status, d);
+      if (out.did === 'ok') markOk('did');
+    } catch {
+      out.did = 'unreachable';
+    }
+  } else out.did = 'not_configured';
   return out;
 }
 

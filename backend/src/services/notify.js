@@ -21,24 +21,79 @@ const Notification =
     )
   );
 
+// Firebase push. Give the service-account JSON in ANY of these ways (first one found wins):
+//   1. Admin panel → Settings → Firebase (upload the .json file; saved in the database)
+//   2. FIREBASE_SERVICE_ACCOUNT_FILE=/path/to/service-account.json
+//   3. FIREBASE_SERVICE_ACCOUNT={...raw json...}
+//   4. FIREBASE_SERVICE_ACCOUNT_B64=<base64 of the json>
 let messaging = null;
-function initFirebase() {
-  const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_B64;
-  if (!b64) return;
+let firebaseProject = null;
+let firebaseError = null;
+
+function parseServiceAccount(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  const t = String(raw).trim();
+  const json = t.startsWith('{') ? t : Buffer.from(t, 'base64').toString('utf8');
+  const sa = JSON.parse(json);
+  if (!sa.project_id || !sa.private_key || !sa.client_email) throw new Error('Not a Firebase service-account JSON (needs project_id, client_email, private_key)');
+  return sa;
+}
+
+async function initFirebase(fromAdmin) {
+  let sa = null;
   try {
+    let stored = fromAdmin;
+    if (!stored && mongoose.connection.readyState === 1) stored = await require('./settings').getSecret('firebaseServiceAccount').catch(() => null);
+    const file = process.env.FIREBASE_SERVICE_ACCOUNT_FILE;
+    sa =
+      parseServiceAccount(stored) ||
+      (file && require('fs').existsSync(file) ? parseServiceAccount(require('fs').readFileSync(file, 'utf8')) : null) ||
+      parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT) ||
+      parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT_B64);
+    if (!sa) return { ok: false, error: 'not_configured' };
     const admin = require('firebase-admin');
-    const sa = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
-    admin.initializeApp({ credential: admin.credential.cert(sa) });
-    messaging = admin.messaging();
+    const name = `ivora-${Date.now()}`;
+    const app = admin.initializeApp({ credential: admin.credential.cert(sa) }, name);
+    messaging = app.messaging();
+    firebaseProject = sa.project_id;
+    firebaseError = null;
     console.log('[notify] Firebase push enabled for', sa.project_id);
+    return { ok: true, projectId: sa.project_id };
   } catch (e) {
+    firebaseError = e.message;
     console.error('[notify] Firebase init failed:', e.message);
+    return { ok: false, error: e.message };
   }
 }
+// Env-based config right away; database-stored config once Mongo is connected
 initFirebase();
+mongoose.connection.once('open', () => { if (!messaging) initFirebase(); });
 
 function pushEnabled() {
   return !!messaging;
+}
+function firebaseStatus() {
+  return { enabled: !!messaging, projectId: firebaseProject, error: firebaseError };
+}
+
+/** Sends a push to many tokens at once (admin broadcasts). Returns { sent, failed }. */
+async function pushToTokens(tokens, { title, body = '', type = 'info', link = '' }) {
+  if (!messaging || !tokens.length) return { sent: 0, failed: 0 };
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < tokens.length; i += 500) {
+    const r = await messaging.sendEachForMulticast({
+      tokens: tokens.slice(i, i + 500),
+      notification: { title, body },
+      data: { type, link },
+      android: { priority: 'high', notification: { channelId: 'ivora_alerts', sound: 'default', color: '#5B6BFF' } },
+      apns: { payload: { aps: { sound: 'default', badge: 1 } } },
+    });
+    sent += r.successCount;
+    failed += r.failureCount;
+  }
+  return { sent, failed };
 }
 
 /** Saves to the inbox and pushes to the user's phones (with sound). */
@@ -75,6 +130,7 @@ const REMINDERS = [
 
 /** Sends each learner one reminder a day at the time they picked (IST), unless they already practised. */
 async function runDailyReminders() {
+  if (require('./settings').settingsNow().reminders?.enabled === false) return 0;
   const now = new Date(Date.now() + 5.5 * 3600 * 1000); // IST clock
   const hour = now.getUTCHours();
   const minute = now.getUTCMinutes();
@@ -119,4 +175,4 @@ function startScheduler() {
   setTimeout(tick, 30 * 1000);
 }
 
-module.exports = { Notification, notify, pushEnabled, startScheduler, runDailyReminders };
+module.exports = { Notification, notify, pushEnabled, firebaseStatus, initFirebase, parseServiceAccount, pushToTokens, startScheduler, runDailyReminders };

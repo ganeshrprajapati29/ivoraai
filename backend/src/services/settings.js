@@ -1,0 +1,159 @@
+// Live app settings. Defaults come from .env; the admin panel can override any of them (saved in MongoDB).
+// Everything that changes app behaviour without a redeploy goes through here.
+const mongoose = require('mongoose');
+
+const Setting =
+  mongoose.models.Setting ||
+  mongoose.model(
+    'Setting',
+    new mongoose.Schema(
+      {
+        _id: { type: String }, // "app"
+        data: { type: mongoose.Schema.Types.Mixed, default: {} },
+        secrets: { type: mongoose.Schema.Types.Mixed, default: {} }, // e.g. uploaded Firebase service account
+        updatedBy: String,
+      },
+      { timestamps: true, minimize: false }
+    )
+  );
+
+const env = process.env;
+const n = (v, d) => (v === undefined || v === '' ? d : Number(v));
+const b = (v, d) => (v === undefined || v === '' ? d : String(v).toLowerCase() === 'true');
+
+function defaults() {
+  return {
+    app: {
+      name: env.APP_NAME || 'Ivora AI',
+      maintenance: b(env.MAINTENANCE_MODE, false),
+      maintenanceMessage: env.MAINTENANCE_MESSAGE || 'Ivora is getting an upgrade. Please try again in a few minutes.',
+      announcement: env.APP_ANNOUNCEMENT || '',
+      minAppVersion: env.MIN_APP_VERSION || '1.0.0',
+      supportEmail: env.SUPPORT_EMAIL || 'support@ivoraai.io',
+      supportPhone: env.SUPPORT_PHONE || '',
+      privacyUrl: env.PRIVACY_URL || 'https://ivoraai.io/privacy',
+      termsUrl: env.TERMS_URL || 'https://ivoraai.io/terms',
+      downloadUrl: env.APP_DOWNLOAD_URL || '',
+    },
+    features: {
+      videoCall: b(env.FEATURE_VIDEO_CALL, true),
+      voiceChat: b(env.FEATURE_VOICE_CHAT, true),
+      lessons: b(env.FEATURE_LESSONS, true),
+      leaderboard: b(env.FEATURE_LEADERBOARD, true),
+      referral: b(env.FEATURE_REFERRAL, true),
+      payments: b(env.FEATURE_PAYMENTS, true),
+      wallet: b(env.FEATURE_WALLET, true),
+    },
+    limits: {
+      freeDailyMinutes: n(env.FREE_DAILY_MINUTES, 5),
+      premiumDailyMinutes: n(env.PREMIUM_DAILY_MINUTES, 60),
+      maxCallSeconds: n(env.MAX_CALL_SECONDS, 900),
+      welcomeCallSeconds: n(env.WELCOME_CALL_SECONDS, 420),
+    },
+    plans: [
+      { id: 'monthly', title: 'Monthly', days: 30, price: n(env.PLAN_MONTHLY_PRICE, 499), note: 'Billed every month', badge: '', active: true },
+      { id: 'quarterly', title: '3 months', days: 90, price: n(env.PLAN_QUARTERLY_PRICE, 1199), note: '₹400 a month', badge: 'Popular', active: true },
+      { id: 'yearly', title: 'Yearly', days: 365, price: n(env.PLAN_YEARLY_PRICE, 2999), note: '₹250 a month', badge: 'Best value', active: true },
+    ],
+    topups: (env.WALLET_TOPUPS || '100,200,500,1000').split(',').map(Number).filter(Boolean),
+    referral: {
+      friendBonus: n(env.REFERRAL_FRIEND_BONUS, 50),
+      inviterBonus: n(env.REFERRAL_INVITER_BONUS, 50),
+    },
+    reminders: {
+      defaultHour: n(env.REMINDER_DEFAULT_HOUR, 19),
+      enabled: b(env.REMINDERS_ENABLED, true),
+    },
+    ai: {
+      realtimeModel: env.OPENAI_REALTIME_MODEL || 'gpt-realtime',
+      feedbackModel: env.OPENAI_FEEDBACK_MODEL || 'gpt-4o-mini',
+      transcribeModel: env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe',
+      ttsModel: env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts',
+      ttsVoice: env.OPENAI_TTS_VOICE || 'coral',
+      eagerness: env.OPENAI_VAD_EAGERNESS || 'high',
+      accent:
+        env.TUTOR_ACCENT ||
+        'Speak clear, friendly Indian English — the natural accent of a well-spoken Indian teacher — at a relaxed pace.',
+      extraRules: env.TUTOR_EXTRA_RULES || '',
+    },
+    avatar: {
+      // simli | did — which talking-face service video calls use (each tutor can override)
+      provider: (env.AVATAR_PROVIDER || 'simli').toLowerCase(),
+    },
+    // Per-tutor overrides (name, tagline, style, voice, enabled, provider, simliFaceId, didAgentId, didVoice)
+    tutors: {},
+  };
+}
+
+let cached = null;
+let loadedAt = 0;
+const TTL = 30 * 1000;
+
+function merge(base, over) {
+  if (Array.isArray(base) || Array.isArray(over)) return over === undefined ? base : over;
+  if (base && typeof base === 'object') {
+    const out = { ...base };
+    for (const k of Object.keys(over || {})) out[k] = merge(base[k], over[k]);
+    return out;
+  }
+  return over === undefined ? base : over;
+}
+
+/** Current settings (env defaults + admin overrides). Cached for 30 s. */
+async function getSettings() {
+  if (cached && Date.now() - loadedAt < TTL) return cached;
+  let doc = null;
+  try {
+    if (mongoose.connection.readyState === 1) doc = await Setting.findById('app').lean();
+  } catch {
+    doc = null;
+  }
+  cached = merge(defaults(), doc?.data || {});
+  loadedAt = Date.now();
+  return cached;
+}
+
+/** Synchronous view (last loaded values, or env defaults before the first load). */
+function settingsNow() {
+  return cached || defaults();
+}
+
+async function saveSettings(patch, by = 'admin') {
+  const doc = (await Setting.findById('app')) || new Setting({ _id: 'app', data: {} });
+  doc.data = merge(doc.data || {}, patch || {});
+  doc.markModified('data');
+  doc.updatedBy = by;
+  await doc.save();
+  cached = null;
+  return getSettings();
+}
+
+async function resetSettings(section, by = 'admin') {
+  const doc = await Setting.findById('app');
+  if (!doc) return getSettings();
+  if (section) delete doc.data[section];
+  else doc.data = {};
+  doc.markModified('data');
+  doc.updatedBy = by;
+  await doc.save();
+  cached = null;
+  return getSettings();
+}
+
+async function getSecret(key) {
+  const doc = await Setting.findById('app').select('secrets').lean();
+  return doc?.secrets?.[key];
+}
+
+async function setSecret(key, value, by = 'admin') {
+  const doc = (await Setting.findById('app')) || new Setting({ _id: 'app', data: {} });
+  doc.secrets = { ...(doc.secrets || {}), [key]: value };
+  doc.markModified('secrets');
+  doc.updatedBy = by;
+  await doc.save();
+}
+
+// Keep the cache warm so synchronous readers see admin changes quickly
+setInterval(() => getSettings().catch(() => {}), TTL).unref();
+
+module.exports = { Setting, getSettings, settingsNow, saveSettings, resetSettings, getSecret, setSecret, defaults };

@@ -54,7 +54,11 @@ const userSchema = new mongoose.Schema(
 
     // Topics already covered in free-talk calls (so the tutor doesn't repeat itself)
     recentTopics: { type: [String], default: [] },
-    nextOpener: { type: String, default: '' }, // follow-up question for the next call ("How did your interview go?")
+    nextOpener: { type: String, default: '' },
+    // Admin
+    blocked: { type: Boolean, default: false },
+    adminNote: { type: String, default: '' },
+    lastSeenAt: { type: Date }, // follow-up question for the next call ("How did your interview go?")
   },
   { timestamps: true }
 );

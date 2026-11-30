@@ -99,7 +99,10 @@ router.post(
     let points = 0;
     content.quiz.forEach((q, i) => {
       const a = answers.find((x) => Number(x.index) === i) || {};
+      const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9' ]/g, '').replace(/\s+/g, ' ').trim();
       if (q.type === 'speak') points += Math.min(100, Math.max(0, Number(a.speechScore) || 0)) / 100;
+      else if (q.type === 'order') points += norm(a.text) === norm(q.sentence) ? 1 : 0;
+      else if (q.type === 'match') points += Math.max(0, Math.min(1, (Number(a.matched) || 0) / (q.pairs.length || 1)));
       else if (Number(a.choice) === q.answer) points += 1;
     });
     const score = Math.round((points / content.quiz.length) * 100);
@@ -198,7 +201,7 @@ router.post(
 router.get(
   '/learn/certificates',
   asyncH(async (req, res) => {
-    const certs = await Certificate.find({ user: req.user._id }).sort({ issuedAt: -1 }).lean();
+    const certs = await Certificate.find({ user: req.user._id, revoked: { $ne: true } }).sort({ issuedAt: -1 }).lean();
     res.json({
       certificates: certs.map((c) => ({
         code: c.code,

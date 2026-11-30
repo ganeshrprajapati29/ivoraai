@@ -18,7 +18,7 @@ const LessonContent =
     )
   );
 
-const VERSION = 'v1';
+const VERSION = 'v2'; // v2: + translate, word order and match-the-pairs quizzes
 const inflight = new Map();
 
 function validate(d) {
@@ -30,20 +30,33 @@ function validate(d) {
     .slice(0, 6);
   const quiz = arr(d.quiz)
     .map((q) => {
-      const type = ['mcq', 'listen', 'speak', 'fill'].includes(q.type) ? q.type : 'mcq';
+      const type = ['mcq', 'listen', 'speak', 'fill', 'translate', 'order', 'match'].includes(q.type) ? q.type : 'mcq';
       const options = arr(q.options).map(str).filter(Boolean).slice(0, 4);
       const answer = Number.isInteger(q.answer) ? q.answer : Number(q.answer);
       const base = { type, question: str(q.question), explanation: str(q.explanation) };
       if (type === 'speak') return { ...base, text: str(q.text) };
+      if (type === 'order') {
+        const sentence = str(q.sentence || arr(q.words).join(' '));
+        const words = sentence.split(/\s+/).filter(Boolean);
+        return { ...base, question: base.question || 'Put the words in the right order', sentence, words };
+      }
+      if (type === 'match') {
+        const pairs = arr(q.pairs).map((p) => ({ en: str(p.en), native: str(p.native) })).filter((p) => p.en && p.native).slice(0, 4);
+        return { ...base, question: base.question || 'Match the pairs', pairs };
+      }
       if (type === 'listen') return { ...base, audioText: str(q.audioText), options, answer };
       return { ...base, options, answer };
     })
     .filter((q) =>
       q.type === 'speak'
         ? q.text
-        : q.question && q.options.length >= 2 && q.answer >= 0 && q.answer < q.options.length && (q.type !== 'listen' || q.audioText)
+        : q.type === 'order'
+          ? q.words.length >= 3 && q.words.length <= 12
+          : q.type === 'match'
+            ? q.pairs.length >= 3
+            : q.question && q.options.length >= 2 && q.answer >= 0 && q.answer < q.options.length && (q.type !== 'listen' || q.audioText)
     )
-    .slice(0, 8);
+    .slice(0, 10);
   if (phrases.length < 3 || quiz.length < 4) throw new Error('Lesson content incomplete');
   return {
     version: VERSION,
@@ -73,8 +86,11 @@ Return STRICT JSON:
    {"type": "mcq", "question": "...", "options": ["a","b","c","d"], "answer": 0, "explanation": "short reason in ${language}"},
    {"type": "fill", "question": "Sentence with ___ blank", "options": ["...","...","...","..."], "answer": 2, "explanation": "..."},
    {"type": "listen", "audioText": "an English sentence the learner will hear", "question": "What did Ivora say? / What does it mean?", "options": ["...","...","...","..."], "answer": 1, "explanation": "..."},
+   {"type": "translate", "question": "a short sentence in ${language} (in its own script)", "options": ["correct English translation","...","...","..."], "answer": 0, "explanation": "..."},
+   {"type": "order", "question": "Put the words in the right order", "sentence": "a correct English sentence of 4-8 words from the lesson"},
+   {"type": "match", "question": "Match the English with its meaning", "pairs": [{"en": "phrase", "native": "meaning in ${language}"}]},   // 4 pairs
    {"type": "speak", "question": "Say this sentence", "text": "a natural sentence using the lesson phrases (6-12 words)"}
- ]  // 6 items total: 2 mcq, 1 fill, 1 listen, 2 speak. Vary the correct answer position.
+ ]  // 8 items total, in this order: mcq, fill, translate, listen, order, match, speak, speak. Vary the correct answer position.
 }
 Keep it practical, culturally relatable for India, and exactly at the lesson's level. No markdown.`;
   const user = `Level: ${lesson.levelTitle}\nUnit: ${lesson.unitTitle}\nLesson: ${lesson.title}\nGoal: ${lesson.goal}\nGrammar focus: ${lesson.grammar}`;

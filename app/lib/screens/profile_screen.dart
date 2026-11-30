@@ -220,10 +220,12 @@ class ProfileScreen extends StatelessWidget {
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacementScreen()))),
         const SizedBox(height: 22),
         Text('Community', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
-        _row(context, 'Invite friends', 'Earn wallet money',
-            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InviteScreen()))),
-        _row(context, 'Leaderboard', '',
-            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaderboardScreen()))),
+        if (s.feature('referral'))
+          _row(context, 'Invite friends', 'Earn wallet money',
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InviteScreen()))),
+        if (s.feature('leaderboard'))
+          _row(context, 'Leaderboard', '',
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaderboardScreen()))),
         _row(context, 'City', u.city ?? 'Add', () async {
           final c = await askCity(context);
           if (c != null && context.mounted) await context.read<AppState>().updateProfile({'city': c});

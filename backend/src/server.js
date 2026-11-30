@@ -21,7 +21,40 @@ app.set('trust proxy', 1); // behind nginx / load balancer
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(cors());
 app.use('/api/billing/webhook', express.raw({ type: '*/*', limit: '1mb' })); // Razorpay needs the raw body
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2mb' }));
+const { getSettings } = require('./services/settings');
+
+// Admin panel (ivoraai.io / admin.ivoraai.io): the root goes straight to the panel
+app.get('/', (req, res, next) => {
+  const host = String(req.headers.host || '').toLowerCase();
+  if (/^(www\.)?ivoraai\.io|^admin\./.test(host)) return res.redirect('/admin/');
+  next();
+});
+app.use('/admin-api', require('./routes/admin'));
+app.use('/admin', express.static(path.join(__dirname, '..', 'admin'), { index: 'index.html', maxAge: '5m' }));
+
+// Public app config: features, announcement, limits — the app reads this on start
+app.get('/api/app-config', async (req, res) => {
+  const s = await getSettings();
+  res.json({
+    app: s.app,
+    features: s.features,
+    limits: { freeDailyMinutes: s.limits.freeDailyMinutes, premiumDailyMinutes: s.limits.premiumDailyMinutes },
+    referral: s.referral,
+    tutors: require('./services/tutors').publicRoster(),
+  });
+});
+
+// Maintenance mode (switch in the admin panel)
+app.use('/api', async (req, res, next) => {
+  try {
+    const s = await getSettings();
+    if (s.app.maintenance && !req.path.startsWith('/app-config') && !req.path.startsWith('/billing/webhook')) {
+      return res.status(503).json({ error: s.app.maintenanceMessage, code: 'MAINTENANCE' });
+    }
+  } catch {}
+  next();
+});
 
 app.get('/health', async (req, res) => {
   const providers = require('./services/providers');
@@ -32,6 +65,7 @@ app.get('/health', async (req, res) => {
     version: process.env.APP_VERSION || 'dev',
     openai: ai.openai,
     simli: ai.simli,
+    did: ai.did || (process.env.DID_API_KEY ? 'ok' : 'not_configured'),
     push: require('./services/notify').pushEnabled(),
     payments: !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
     otp: config.otp.devMode ? 'dev-mode' : require('./services/whatsappOtp').configProblem() || 'ok',

@@ -278,6 +278,23 @@ function onRealtimeEvent(ev) {
       if (text.trim().endsWith('?')) scheduleHint(text);
       break;
     }
+    case 'response.output_text.delta':
+    case 'response.text.delta':
+      if (state.provider !== 'did') break;
+      if (!state.liveTutorEl) { state.liveTutorText = ''; state.liveTutorEl = addCaption('tutor', ''); }
+      state.liveTutorText += ev.delta || '';
+      state.liveTutorEl.querySelector('.t').textContent = state.liveTutorText;
+      break;
+    case 'response.output_text.done':
+    case 'response.text.done': {
+      if (state.provider !== 'did') break;
+      const text = (ev.text || state.liveTutorText || '').trim();
+      if (text) { state.transcript.push({ role: 'tutor', text }); didSay(text); }
+      if (state.liveTutorEl) state.liveTutorEl.querySelector('.t').textContent = text;
+      state.liveTutorEl = null; state.liveTutorText = '';
+      if (text.endsWith('?')) scheduleHint(text);
+      break;
+    }
     case 'response.function_call_arguments.done':
       handleFunctionCall(ev.name, ev.call_id, ev.arguments);
       break;
@@ -302,7 +319,7 @@ async function start() {
   if (!JWT) return showError('Not signed in', 'Please login again from the app.');
 
   // Start loading the avatar SDK and the microphone while the server prepares the session (saves seconds)
-  const sdkP = import(SIMLI_CLIENT_URL);
+  let sdkP = null; // Simli SDK, loaded only when this call uses Simli
   const micP = navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
   });
@@ -320,12 +337,15 @@ async function start() {
   }
   state.callId = session.callId;
   state.allowed = session.allowedSeconds;
+  state.provider = session.avatar?.provider || 'simli';
   state.mode = session.mode;
   $('tutorName').textContent = session.tutorName || 'Ivora';
   $('topic').textContent = `${session.scenario.emoji} ${session.scenario.title}`;
   $('ovTitle').textContent = `Connecting to ${session.tutorName || 'Ivora'}…`;
   if (session.tutorId) showFace(session.tutorId);
 
+  if (state.provider === 'did') return startDid(session, micP);
+  sdkP = import(SIMLI_CLIENT_URL);
   try {
     state.mic = await micP;
     const { SimliClient, LogLevel } = await sdkP;
@@ -383,6 +403,72 @@ async function start() {
   }
 }
 
+// ---------- D-ID face: OpenAI thinks (text), D-ID speaks it with lip-sync in an Indian-English voice ----------
+let sayChain = Promise.resolve();
+function didSay(text) {
+  // Queue replies so they play in order
+  sayChain = sayChain.then(() => api(`/api/calls/${state.callId}/did/say`, { text }).catch((e) => console.warn('[did say]', e.message)));
+}
+async function startDid(session, micP) {
+  try {
+    state.mic = await micP;
+    // 1) D-ID video stream
+    const s = await api(`/api/calls/${state.callId}/did/stream`);
+    const dpc = new RTCPeerConnection({ iceServers: s.iceServers || [] });
+    state.didPc = dpc;
+    dpc.ontrack = (e) => {
+      const v = $('avatar');
+      if (e.streams?.[0] && v.srcObject !== e.streams[0]) { v.srcObject = e.streams[0]; v.muted = false; v.play().catch(() => {}); }
+    };
+    dpc.onicecandidate = (e) => {
+      const c = e.candidate;
+      api(`/api/calls/${state.callId}/did/ice`, c ? { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex } : {}).catch(() => {});
+    };
+    await dpc.setRemoteDescription(s.offer);
+    const answer = await dpc.createAnswer();
+    await dpc.setLocalDescription(answer);
+    await api(`/api/calls/${state.callId}/did/sdp`, { answer: { type: 'answer', sdp: answer.sdp } });
+    const faceReady = new Promise((resolve) => {
+      const done = () => { $('avatar').classList.add('live'); $('liveDot').classList.add('on'); resolve(); };
+      if (dpc.connectionState === 'connected') return done();
+      dpc.addEventListener('connectionstatechange', () => {
+        if (dpc.connectionState === 'connected') done();
+        if (['failed'].includes(dpc.connectionState) && !state.ending) showError('Avatar disconnected', 'Please try again.');
+      });
+      setTimeout(done, 12000); // don't block forever; audio still works
+    });
+
+    // 2) OpenAI Realtime (text replies only)
+    const pc = new RTCPeerConnection();
+    state.pc = pc;
+    pc.addTrack(state.mic.getAudioTracks()[0], state.mic);
+    const dc = pc.createDataChannel('oai-events');
+    state.dc = dc;
+    dc.addEventListener('message', (m) => { try { onRealtimeEvent(JSON.parse(m.data)); } catch {} });
+    const dcOpen = new Promise((r) => dc.addEventListener('open', r, { once: true }));
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    const sdpRes = await fetch('https://api.openai.com/v1/realtime/calls', {
+      method: 'POST', body: offer.sdp, headers: { Authorization: 'Bearer ' + session.openai.clientSecret, 'Content-Type': 'application/sdp' },
+    });
+    if (!sdpRes.ok) throw new Error('Voice connection failed (' + sdpRes.status + ')');
+    await pc.setRemoteDescription({ type: 'answer', sdp: await sdpRes.text() });
+    pc.addEventListener('connectionstatechange', () => { if (['failed', 'disconnected'].includes(pc.connectionState) && !state.ending) endCall('network'); });
+
+    await Promise.all([faceReady, dcOpen]);
+    dc.send(JSON.stringify({ type: 'response.create' }));
+    $('overlay').classList.add('hide');
+    startTimer();
+    toApp({ type: 'started', callId: state.callId });
+  } catch (e) {
+    console.error(e);
+    const micDenied = e?.name === 'NotAllowedError';
+    await cleanup();
+    showError(micDenied ? 'Microphone blocked' : 'Could not connect', micDenied ? 'Please allow microphone access for Ivora AI in settings.' : (e.message || 'Check your internet and try again.'));
+    toApp({ type: 'error', message: e?.message || 'connect_failed' });
+  }
+}
+
 // ---------- Welcome call: the tutor saves the learner's profile ----------
 const handledCalls = new Set();
 async function handleFunctionCall(name, callId, argsJson) {
@@ -407,6 +493,10 @@ async function handleFunctionCall(name, callId, argsJson) {
 async function cleanup() {
   clearInterval(state.tick);
   clearHints();
+  if (state.didPc) {
+    try { state.didPc.close(); } catch {}
+    fetch(`${API}/api/calls/${state.callId}/did`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + JWT } }).catch(() => {});
+  }
   try { state.dc?.close(); } catch {}
   try { state.pc?.close(); } catch {}
   try { state.mic?.getTracks().forEach((t) => t.stop()); } catch {}

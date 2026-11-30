@@ -5,6 +5,7 @@ import '../services/app_state.dart';
 import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/media.dart';
+import '../widgets/quiz_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
 import 'call_screen.dart';
@@ -31,6 +32,8 @@ class _LessonScreenState extends State<LessonScreen> {
   int _q = 0;
   final Map<int, int> _choices = {};
   final Map<int, int> _speech = {};
+  final Map<int, String> _ordered = {};
+  final Map<int, int> _matched = {};
   bool _submitting = false;
   Map<String, dynamic>? _result;
 
@@ -73,6 +76,8 @@ class _LessonScreenState extends State<LessonScreen> {
         _q = 0;
         _choices.clear();
         _speech.clear();
+        _ordered.clear();
+        _matched.clear();
         _sayQuestion();
       default:
         break;
@@ -85,6 +90,12 @@ class _LessonScreenState extends State<LessonScreen> {
       _voice.say(item.audioText ?? '');
     } else if (item.isSpeak) {
       _voice.say('Say this sentence: ${item.text}');
+    } else if (item.type == 'order') {
+      _voice.say('Put the words in the right order.');
+    } else if (item.type == 'match') {
+      _voice.say('Match each English phrase with its meaning.');
+    } else if (item.type == 'translate') {
+      _voice.say('How do you say this in English?');
     } else {
       _voice.say(item.question.replaceAll('___', 'blank'));
     }
@@ -92,6 +103,8 @@ class _LessonScreenState extends State<LessonScreen> {
 
   bool get _answered {
     final item = _d!.quiz[_q];
+    if (item.type == 'order') return _ordered.containsKey(_q);
+    if (item.type == 'match') return _matched.containsKey(_q);
     return item.isSpeak ? _speech.containsKey(_q) : _choices.containsKey(_q);
   }
 
@@ -104,7 +117,10 @@ class _LessonScreenState extends State<LessonScreen> {
     setState(() => _submitting = true);
     try {
       final answers = List.generate(_d!.quiz.length, (i) {
-        return _d!.quiz[i].isSpeak ? {'index': i, 'speechScore': _speech[i] ?? 0} : {'index': i, 'choice': _choices[i] ?? -1};
+        final q = _d!.quiz[i];
+        if (q.type == 'order') return {'index': i, 'text': _ordered[i] ?? ''};
+        if (q.type == 'match') return {'index': i, 'matched': _matched[i] ?? 0};
+        return q.isSpeak ? {'index': i, 'speechScore': _speech[i] ?? 0} : {'index': i, 'choice': _choices[i] ?? -1};
       });
       final s = context.read<AppState>();
       final r = await s.api.post('/api/learn/lessons/${widget.lessonId}/complete', {'answers': answers});
@@ -329,9 +345,15 @@ class _LessonScreenState extends State<LessonScreen> {
             ]),
             const SizedBox(height: 14),
           ],
+          if (item.type == 'translate')
+            Text('How do you say this in English?', style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
           Text(item.isSpeak ? 'Say this sentence' : item.question, style: t.titleLarge?.copyWith(height: 1.35)),
           const SizedBox(height: 18),
-          if (item.isSpeak) ...[
+          if (item.type == 'order')
+            OrderQuiz(key: ValueKey('o$_q'), words: item.words, onDone: (text) => setState(() => _ordered[_q] = text))
+          else if (item.type == 'match')
+            MatchQuiz(key: ValueKey('m$_q'), pairs: item.pairs, onDone: (n) => setState(() => _matched[_q] = n))
+          else if (item.isSpeak) ...[
             Panel(
               child: Row(children: [
                 Expanded(child: Text(item.text ?? '', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600))),

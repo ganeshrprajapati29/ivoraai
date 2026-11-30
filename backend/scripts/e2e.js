@@ -3,6 +3,8 @@
 //   MONGODB_URI=... REDIS_URL=... OPENAI_API_KEY=... SIMLI_API_KEY=... SIMLI_FACE_ID=... node scripts/e2e.js
 process.env.OTP_DEV_MODE = 'true';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'e2e-secret';
+process.env.ADMIN_EMAIL = 'owner@e2e.test';
+process.env.ADMIN_PASSWORD = 'e2e-admin-pass-123';
 process.env.UPLOAD_DIR = process.env.UPLOAD_DIR || require('path').join(require('os').tmpdir(), 'ivora-e2e');
 
 let lastOtp = null;
@@ -356,6 +358,106 @@ const assert = (c, m) => {
     const n2 = await runDailyReminders();
     assert(n1 >= 1 && n2 === 0, `sent ${n1} then ${n2}`);
     return `sent once (${n1}), not repeated`;
+  });
+
+  // ---------- Admin console ----------
+  let adminToken = null;
+  const admin = async (method, path, body) => {
+    const res = await fetch(base + '/admin-api' + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`admin ${method} ${path} → ${res.status} ${JSON.stringify(json).slice(0, 200)}`);
+    return json;
+  };
+  await step('admin: wrong password rejected, owner login works', async () => {
+    try {
+      await admin('POST', '/auth/login', { email: 'owner@e2e.test', password: 'nope' });
+      throw new Error('accepted wrong password');
+    } catch (e) {
+      if (e.message === 'accepted wrong password') throw e;
+    }
+    const r = await admin('POST', '/auth/login', { email: 'owner@e2e.test', password: 'e2e-admin-pass-123' });
+    adminToken = r.token;
+    assert(r.admin.role === 'owner', 'not owner');
+  });
+  await step('admin: dashboard + learner search + detail', async () => {
+    const d = await admin('GET', '/dashboard');
+    assert(d.kpis.users >= 1 && d.series.days.length === 30, 'dashboard');
+    const me = await call('GET', '/api/me');
+    const u = await admin('GET', `/users?q=${me.user.phone.slice(-6)}`);
+    assert(u.items.some((x) => x.id === me.user.id), 'search');
+    const det = await admin('GET', `/users/${me.user.id}`);
+    assert(det.user.id === me.user.id, 'detail');
+    return `${d.kpis.users} learners, ${d.kpis.callsToday} calls today`;
+  });
+  await step('admin: settings change is live in the app (limits, announcement, features)', async () => {
+    await admin('PUT', '/settings', { settings: { limits: { freeDailyMinutes: 7 }, app: { announcement: 'Hello from e2e' }, features: { leaderboard: false } } });
+    await new Promise((r) => setTimeout(r, 50));
+    const c = await call('GET', '/api/app-config');
+    assert(c.limits.freeDailyMinutes === 7 && c.app.announcement === 'Hello from e2e' && c.features.leaderboard === false, JSON.stringify(c).slice(0, 200));
+    await admin('POST', '/settings/reset', {});
+    const c2 = await call('GET', '/api/app-config');
+    assert(c2.app.announcement === '' && c2.features.leaderboard === true, 'reset failed');
+  });
+  await step('admin: maintenance mode blocks the app API, then off', async () => {
+    await admin('PUT', '/settings', { settings: { app: { maintenance: true } } });
+    let blocked = false;
+    try { await call('GET', '/api/me'); } catch (e) { blocked = /503/.test(e.message); }
+    await admin('PUT', '/settings', { settings: { app: { maintenance: false } } });
+    await call('GET', '/api/me');
+    assert(blocked, 'maintenance did not block');
+  });
+  await step('admin: tutor override (name, D-ID voice) reaches the app', async () => {
+    await admin('PUT', '/settings', { settings: { tutors: { meera: { tagline: 'E2E tagline', didVoice: 'en-IN-AashiNeural' } } } });
+    const t = await call('GET', '/api/tutors');
+    assert(t.tutors.find((x) => x.id === 'meera').tagline === 'E2E tagline', 'tagline');
+    await admin('POST', '/settings/reset', { section: 'tutors' });
+  });
+  await step('admin: premium, wallet credit, message, block', async () => {
+    const me = await call('GET', '/api/me');
+    const before = me.user.wallet;
+    await admin('POST', `/users/${me.user.id}/premium`, { days: 7 });
+    await admin('POST', `/users/${me.user.id}/wallet`, { amount: 25, note: 'E2E gift' });
+    await admin('POST', `/users/${me.user.id}/notify`, { title: 'Hi from admin', body: 'Test' });
+    const after = await call('GET', '/api/me');
+    assert(after.user.plan === 'premium' && after.user.wallet === before + 2500, 'premium/wallet');
+    await admin('PATCH', `/users/${me.user.id}`, { blocked: true });
+    let blocked = false;
+    try { await call('GET', '/api/me'); } catch (e) { blocked = /403/.test(e.message); }
+    await admin('PATCH', `/users/${me.user.id}`, { blocked: false });
+    assert(blocked, 'block did not work');
+  });
+  await step('admin: broadcast to everyone', async () => {
+    const pv = await admin('POST', '/broadcast/preview', { segment: 'all' });
+    await admin('POST', '/broadcast', { title: 'E2E broadcast', body: 'Hello all', segment: 'all' });
+    await new Promise((r) => setTimeout(r, 1200));
+    const h = await admin('GET', '/broadcasts');
+    assert(h.items[0].status === 'done' && h.items[0].recipients >= 1, `broadcast ${h.items[0].status}`);
+    const inbox = await call('GET', '/api/notifications');
+    assert(inbox.items.some((n) => n.title === 'E2E broadcast'), 'not in inbox');
+    return `${pv.users} learners`;
+  });
+  await step('admin: calls, payments, curriculum, certificates, audit, admins', async () => {
+    await admin('GET', '/calls');
+    await admin('GET', '/payments');
+    const c = await admin('GET', '/curriculum');
+    assert(c.levels.length === 4, 'curriculum');
+    await admin('GET', '/certificates');
+    const a = await admin('GET', '/audit');
+    assert(a.items.length >= 5, 'audit too short');
+    await admin('POST', '/admins', { email: 'support@e2e.test', password: 'support-pass-1', role: 'support', name: 'Support' });
+    const list = await admin('GET', '/admins');
+    assert(list.items.length === 2, 'admins');
+    const sys = await admin('GET', '/system');
+    return `${a.items.length} audit entries, firebase=${sys.firebase.enabled}`;
+  });
+  await step('admin console page is served', async () => {
+    const r = await fetch(base + '/admin/');
+    const html = await r.text();
+    assert(r.ok && html.includes('Ivora Admin'), 'no admin page');
   });
 
   await step('delete account', async () => {

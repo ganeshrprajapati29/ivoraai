@@ -14,7 +14,8 @@ router.use(requireAuth);
 function todayUsage(user) {
   const today = istDay();
   const usedSeconds = user.usage?.day === today ? user.usage.seconds : 0;
-  const limitMinutes = user.isPremium() ? config.plans.premiumDailyMinutes : config.plans.freeDailyMinutes;
+  const lim = require('../services/settings').settingsNow().limits;
+  const limitMinutes = user.isPremium() ? lim.premiumDailyMinutes : lim.freeDailyMinutes;
   return { usedSeconds, limitSeconds: limitMinutes * 60, remainingSeconds: Math.max(0, limitMinutes * 60 - usedSeconds) };
 }
 

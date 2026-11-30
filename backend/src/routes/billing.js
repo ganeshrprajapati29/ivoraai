@@ -13,13 +13,11 @@ const router = express.Router();
 const KEY_ID = () => process.env.RAZORPAY_KEY_ID || '';
 const KEY_SECRET = () => process.env.RAZORPAY_KEY_SECRET || '';
 
-const PLANS = [
-  { id: 'monthly', title: 'Monthly', days: 30, price: Number(process.env.PLAN_MONTHLY_PRICE || 499), note: 'Billed every month' },
-  { id: 'quarterly', title: '3 months', days: 90, price: Number(process.env.PLAN_QUARTERLY_PRICE || 1199), note: '₹400 a month', badge: 'Popular' },
-  { id: 'yearly', title: 'Yearly', days: 365, price: Number(process.env.PLAN_YEARLY_PRICE || 2999), note: '₹250 a month', badge: 'Best value' },
-];
-const planById = (id) => PLANS.find((p) => p.id === id);
-const TOPUPS = [100, 200, 500, 1000];
+// Plans and top-ups are editable from the admin panel (defaults from .env)
+const { settingsNow } = require('../services/settings');
+const PLANS_FN = () => (settingsNow().plans || []).filter((p) => p.active !== false && p.price > 0 && p.days > 0);
+const planById = (id) => PLANS_FN().find((p) => p.id === id);
+const TOPUPS_FN = () => settingsNow().topups || [100, 200, 500, 1000];
 
 function err(res, code, msg) {
   return res.status(code).json({ error: msg });
@@ -73,8 +71,8 @@ router.get(
   '/billing/plans',
   asyncH(async (req, res) => {
     res.json({
-      plans: PLANS.map((p) => ({ ...p, pricePaise: p.price * 100 })),
-      topups: TOPUPS,
+      plans: PLANS_FN().map((p) => ({ ...p, pricePaise: p.price * 100 })),
+      topups: TOPUPS_FN(),
       razorpayKeyId: KEY_ID() || null,
       testMode: KEY_ID().startsWith('rzp_test_'),
       enabled: !!(KEY_ID() && KEY_SECRET()),
@@ -221,4 +219,4 @@ router.post(
   })
 );
 
-module.exports = { router, changeWallet, validSignature, PLANS, _mongoose: mongoose };
+module.exports = { router, changeWallet, validSignature, PLANS_FN, _mongoose: mongoose };

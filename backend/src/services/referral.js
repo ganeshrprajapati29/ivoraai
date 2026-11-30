@@ -4,8 +4,8 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const { notify } = require('./notify');
 
-const FRIEND_BONUS = () => Number(process.env.REFERRAL_FRIEND_BONUS || 50); // ₹
-const INVITER_BONUS = () => Number(process.env.REFERRAL_INVITER_BONUS || 50); // ₹
+const FRIEND_BONUS = () => Number(require('./settings').settingsNow().referral.friendBonus ?? 50); // ₹
+const INVITER_BONUS = () => Number(require('./settings').settingsNow().referral.inviterBonus ?? 50); // ₹
 const APPLY_WINDOW_DAYS = 14;
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

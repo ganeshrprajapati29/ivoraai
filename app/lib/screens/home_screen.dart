@@ -35,7 +35,7 @@ class HomeScreenState extends State<HomeScreen> {
 
   Future<void> refresh() async {
     final s = context.read<AppState>();
-    await Future.wait([s.refreshHome(), s.refreshUnread()]);
+    await Future.wait([s.refreshHome(), s.refreshUnread(), s.loadAppConfig()]);
     if (s.scenarios.isEmpty) await s.loadScenarios();
   }
 
@@ -139,8 +139,23 @@ class HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ]),
+            if (s.announcement.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF6E0),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFF5DDA0)),
+                ),
+                child: Row(children: [
+                  const Text('📣', style: TextStyle(fontSize: 18)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(s.announcement, style: const TextStyle(fontSize: 14, height: 1.35))),
+                ]),
+              ),
             const SizedBox(height: 10),
-            _VoiceCard(onTap: () => _then(Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceChatScreen())))),
+            if (s.feature('voiceChat')) _VoiceCard(onTap: () => _then(Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceChatScreen())))),
             const SizedBox(height: 24),
 
             // Today's plan
