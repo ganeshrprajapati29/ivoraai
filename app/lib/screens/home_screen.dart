@@ -15,6 +15,7 @@ import 'notifications_screen.dart';
 import 'paywall_screen.dart';
 import 'tutors_screen.dart';
 import 'vocab_screen.dart';
+import 'voice_chat_screen.dart';
 
 /// Home: one big moment (your tutor + today's question), then today's plan, your week and role-plays.
 class HomeScreen extends StatefulWidget {
@@ -138,6 +139,8 @@ class HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ]),
+            const SizedBox(height: 10),
+            _VoiceCard(onTap: () => _then(Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceChatScreen())))),
             const SizedBox(height: 24),
 
             // Today's plan
@@ -482,5 +485,42 @@ class _GoalBar extends StatelessWidget {
             decoration: BoxDecoration(gradient: IvoraColors.brand, borderRadius: BorderRadius.circular(8)),
           ),
         ]),
+      );
+}
+
+
+/// Entry to the ChatGPT/Gemini-style voice chat: animated orb + "Type / Talk" bar look.
+class _VoiceCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _VoiceCard({required this.onTap});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: IvoraColors.line)),
+            child: Row(children: [
+              const VoiceOrb(size: 62),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Voice chat', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                  SizedBox(height: 2),
+                  Text('Talk like a phone call — Kids, Ghar, Students, Office', style: TextStyle(color: IvoraColors.slate, fontSize: 12.5, height: 1.3)),
+                ]),
+              ),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF2F6FE0)),
+                child: const Icon(Icons.graphic_eq_rounded, color: Colors.white),
+              ),
+            ]),
+          ),
+        ),
       );
 }

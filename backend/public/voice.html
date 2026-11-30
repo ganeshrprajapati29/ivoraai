@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content" />
+<title>Ivora Voice Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #fbfbfc; --text: #141632; --muted: #6b6f8e; --line: rgba(20, 22, 50, .08);
+    --blue: #2f6fe0; --violet: #8b1cff; --cyan: #22c8ff; --chip: #f1f3fa;
+    --brand: linear-gradient(90deg, #22c8ff, #5b6bff 45%, #8b1cff);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'Lexend', system-ui, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  button { font: inherit; cursor: pointer; }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; gap: 10px; padding: 12px 16px 0; min-height: 48px; }
+  .mode { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 40px; background: #fff; border: 1px solid var(--line); font-size: 13.5px; font-weight: 500; }
+  .mode img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; object-position: top; background: #e9efff; }
+  .spacer { flex: 1; }
+  .timer { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .timer.low { color: #e23b52; font-weight: 600; }
+
+  /* Middle: captions + orb */
+  .main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 22px 18px; min-height: 0; }
+  .captions { width: 100%; max-width: 560px; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; overflow: hidden; padding-bottom: 22px;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30%); mask-image: linear-gradient(180deg, transparent 0, #000 30%); }
+  .captions.hidden { visibility: hidden; }
+  .cap { font-size: 19px; line-height: 1.45; text-align: center; color: var(--text); animation: rise .35s ease; }
+  .cap.user { font-size: 15.5px; color: var(--muted); }
+  .cap.user::before { content: 'You: '; font-weight: 500; }
+  .cap.old { opacity: .45; font-size: 15px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .orbWrap { position: relative; width: 168px; height: 168px; display: grid; place-items: center; margin-bottom: 6px; }
+  .ring { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(47,111,224,.20), rgba(47,111,224,0) 70%); transform: scale(1); transition: transform .12s linear, opacity .3s; opacity: 0; }
+  .ring.on { opacity: 1; }
+  .orb { position: relative; width: 120px; height: 120px; border-radius: 50%; overflow: hidden; transform: scale(1); transition: transform .1s linear;
+    background: radial-gradient(circle at 35% 30%, #cfe1ff 0 18%, #6d9cf2 45%, #2f6fe0 75%, #2a56c9 100%);
+    box-shadow: 0 18px 40px -16px rgba(47,111,224,.55); }
+  .orb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s; }
+  .orb video.ready { opacity: 1; }
+  .orb.idle { animation: breathe 3.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.04); } }
+  .orb.connecting::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,.0); border-top-color: rgba(255,255,255,.9); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .status { font-size: 13.5px; color: var(--muted); min-height: 20px; text-align: center; }
+
+  /* Suggestions */
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 10px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips.hide { display: none; }
+  .chip { flex: none; padding: 9px 14px; border-radius: 40px; border: 1px solid var(--line); background: #fff; font-size: 13.5px; color: var(--text); white-space: nowrap; }
+
+  /* Bottom input bar (ChatGPT / Gemini style) */
+  .bar { margin: 0 12px 12px; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 8px; background: #fff; border: 1px solid var(--line); border-radius: 34px;
+    box-shadow: 0 6px 24px -10px rgba(20,22,50,.18); }
+  .iconBtn { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; background: transparent; color: var(--text); flex: none; }
+  .iconBtn svg { width: 22px; height: 22px; }
+  .bar input { flex: 1; min-width: 0; border: 0; outline: 0; font: 400 16px 'Lexend', system-ui, sans-serif; color: var(--text); background: transparent; padding: 10px 4px; }
+  .bar input::placeholder { color: #9a9db5; }
+  .mic { background: var(--chip); }
+  .mic.off { background: #ffe8ec; color: #e23b52; }
+  .send { background: var(--text); color: #fff; display: none; }
+  .send.show { display: grid; }
+  .close { background: var(--blue); color: #fff; }
+
+  /* "+" sheet */
+  .sheetBg { position: fixed; inset: 0; background: rgba(20,22,50,.25); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 8; }
+  .sheetBg.open { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 24px 24px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+    transform: translateY(105%); transition: transform .25s ease; z-index: 9; max-height: 70vh; overflow-y: auto; }
+  .sheet.open { transform: none; }
+  .grab { width: 40px; height: 4px; border-radius: 4px; background: #e1e4f3; margin: 0 auto 14px; }
+  .sheet h3 { margin: 6px 0 10px; font-size: 15px; font-weight: 600; }
+  .sheet .row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .sheet .row:last-child { border-bottom: 0; }
+  .sheet .row span.k { flex: 1; }
+  .sheet .list { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Overlay for errors / ending */
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 32px; background: rgba(251,251,252,.96); z-index: 10; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .overlay h2 { margin: 14px 0 6px; font-size: 20px; font-weight: 600; }
+  .overlay p { margin: 0 auto; color: var(--muted); font-size: 14.5px; line-height: 1.5; max-width: 300px; }
+  .overlay button { margin-top: 22px; padding: 14px 26px; border-radius: 40px; border: 0; background: var(--brand); color: #fff; font-weight: 600; font-size: 15px; }
+  .mini { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto; background: radial-gradient(circle at 35% 30%, #cfe1ff 0 18%, #6d9cf2 45%, #2f6fe0 75%); }
+  .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 30px; font-size: 13.5px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 11; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="mode" id="modeChip"><img id="tutorFace" alt="" /><span id="modeText">Voice chat</span></div>
+    <div class="spacer"></div>
+    <div class="timer" id="timer">00:00</div>
+  </div>
+
+  <div class="main">
+    <div class="captions" id="captions"></div>
+    <div class="orbWrap">
+      <div class="ring" id="ring"></div>
+      <div class="orb connecting" id="orb">
+        <video id="orbVideo" autoplay loop muted playsinline preload="auto"></video>
+      </div>
+    </div>
+    <div class="status" id="status">Connecting…</div>
+  </div>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="bar">
+    <button class="iconBtn" id="plusBtn" aria-label="More">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <input id="textIn" type="text" placeholder="Type" enterkeyhint="send" autocomplete="off" />
+    <button class="iconBtn send" id="sendBtn" aria-label="Send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+    </button>
+    <button class="iconBtn mic" id="micBtn" aria-label="Mute microphone">
+      <svg id="micOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <svg id="micOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3 3l18 18"/><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3"/><path d="M5 11a7 7 0 0 0 11.2 5.6M19 11a7 7 0 0 1-.4 2.3M12 18v3"/></svg>
+    </button>
+    <button class="iconBtn close" id="endBtn" aria-label="End">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <div class="sheetBg" id="sheetBg"></div>
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <h3>Try saying</h3>
+    <div class="list" id="sheetStarters"></div>
+    <h3 style="margin-top:18px">Options</h3>
+    <div class="row" id="optCaptions"><span class="k">Show what we say (captions)</span><span id="capState">On</span></div>
+    <div class="row" id="optSlow"><span class="k">Ask tutor to speak slowly</span><span>›</span></div>
+    <div class="row" id="optHindi"><span class="k">Explain the last answer in Hindi</span><span>›</span></div>
+    <div class="row" id="optRepeat"><span class="k">Repeat that again</span><span>›</span></div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div>
+      <div class="mini"></div>
+      <h2 id="ovTitle">Connecting…</h2>
+      <p id="ovText"></p>
+      <button id="ovBtn" style="display:none">Go back</button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.hash.slice(1));
+const JWT = params.get('token');
+const AUDIENCE = params.get('audience') || 'everyday';
+const TUTOR = params.get('tutor') || null;
+const API = location.origin;
+// Orb animation: the video is downloaded to the server on deploy; the original link is the fallback.
+const ORB_SOURCES = ['/static/voice/orb.mp4', 'https://assets.mixkit.co/videos/51105/51105-720.mp4'];
+
+const state = { pc: null, dc: null, mic: null, callId: null, startedAt: 0, allowed: 0, transcript: [], ending: false, muted: false,
+  tick: null, live: null, liveText: '', speaking: false, userSpeaking: false, ctx: null, aiLevel: null, micLevel: null, tutorName: 'Ivora' };
+
+// ---------- App bridge ----------
+function toApp(msg) {
+  const send = () => window.flutter_inappwebview.callHandler('ivora', msg);
+  if (window.flutter_inappwebview?.callHandler) return send();
+  window.addEventListener('flutterInAppWebViewPlatformReady', send, { once: true });
+  setTimeout(() => { if (!window.flutter_inappwebview) console.log('[toApp]', msg); }, 500);
+}
+async function api(path, body) {
+  const res = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + JWT }, body: JSON.stringify(body || {}) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || 'Request failed'); e.code = data.code; e.status = res.status; throw e; }
+  return data;
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200); }
+function overlay(title, text, button) {
+  $('ovTitle').textContent = title; $('ovText').textContent = text || '';
+  $('ovBtn').style.display = button ? 'inline-block' : 'none'; if (button) $('ovBtn').textContent = button;
+  $('overlay').classList.add('show');
+}
+
+// ---------- Orb video ----------
+(function loadOrb() {
+  const v = $('orbVideo');
+  let i = 0;
+  const next = () => { if (i >= ORB_SOURCES.length) return; v.src = ORB_SOURCES[i++]; v.load(); v.play().catch(() => {}); };
+  v.addEventListener('error', next);
+  v.addEventListener('playing', () => v.classList.add('ready'));
+  next();
+})();
+
+// ---------- Status + captions ----------
+function setStatus(t) { $('status').textContent = t; }
+function refreshStatus() {
+  if (state.ending) return;
+  if (state.speaking) setStatus(`${state.tutorName} is speaking… (just talk to interrupt)`);
+  else if (state.muted) setStatus('Mic is off — type your message, or tap the mic');
+  else if (state.userSpeaking) setStatus('Listening…');
+  else setStatus('Speak now — in English or Hindi');
+}
+function addCaption(role, text) {
+  const box = $('captions');
+  [...box.children].forEach((c) => c.classList.add('old'));
+  const el = document.createElement('div');
+  el.className = 'cap ' + role;
+  el.textContent = text;
+  box.appendChild(el);
+  while (box.children.length > 4) box.removeChild(box.firstChild);
+  return el;
+}
+
+// ---------- Audio levels → orb motion ----------
+function analyser(stream) {
+  try {
+    state.ctx = state.ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const src = state.ctx.createMediaStreamSource(stream);
+    const a = state.ctx.createAnalyser(); a.fftSize = 512; src.connect(a);
+    const buf = new Uint8Array(a.fftSize);
+    return () => { a.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const d = (buf[i] - 128) / 128; s += d * d; } return Math.min(1, Math.sqrt(s / buf.length) * 4); };
+  } catch { return null; }
+}
+let smoothAi = 0, smoothMic = 0;
+function animate() {
+  const ai = state.aiLevel ? state.aiLevel() : 0;
+  const mic = state.micLevel && !state.muted ? state.micLevel() : 0;
+  smoothAi = smoothAi * .7 + ai * .3; smoothMic = smoothMic * .7 + mic * .3;
+  $('orb').style.transform = `scale(${1 + smoothAi * .28})`;
+  const ring = $('ring');
+  ring.classList.toggle('on', smoothMic > .04);
+  ring.style.transform = `scale(${1 + smoothMic * .6})`;
+  requestAnimationFrame(animate);
+}
+
+// ---------- Timer ----------
+function fmt(s) { s = Math.max(0, s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function startTimer() {
+  state.startedAt = Date.now();
+  state.tick = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
+    const left = state.allowed - elapsed;
+    $('timer').textContent = fmt(elapsed);
+    $('timer').classList.toggle('low', left <= 30);
+    if (left === 30) toast('30 seconds left in this session');
+    if (left <= 0) endChat('time_up');
+  }, 1000);
+}
+
+// ---------- Suggestions ----------
+function showStarters(list) {
+  const chips = $('chips'); chips.innerHTML = '';
+  const sheet = $('sheetStarters'); sheet.innerHTML = '';
+  (list || []).forEach((t) => {
+    for (const parent of [chips, sheet]) {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = t;
+      b.addEventListener('click', () => { closeSheet(); sendText(t); });
+      parent.appendChild(b);
+    }
+  });
+}
+let hintTimer = null;
+function scheduleHint(tutorLine) {
+  clearTimeout(hintTimer);
+  if (!tutorLine.trim().endsWith('?')) return;
+  hintTimer = setTimeout(async () => {
+    try {
+      const r = await api(`/api/calls/${state.callId}/hint`, { tutorLine });
+      if (r.hints?.length && !state.ending) { showStarters(r.hints); $('chips').classList.remove('hide'); }
+    } catch {}
+  }, 8000);
+}
+
+// ---------- Realtime events ----------
+function onEvent(ev) {
+  switch (ev.type) {
+    case 'input_audio_buffer.speech_started':
+      state.userSpeaking = true; clearTimeout(hintTimer); $('chips').classList.add('hide'); refreshStatus(); break;
+    case 'input_audio_buffer.speech_stopped':
+      state.userSpeaking = false; refreshStatus(); break;
+    case 'conversation.item.input_audio_transcription.completed':
+      if (ev.transcript?.trim()) { state.transcript.push({ role: 'user', text: ev.transcript.trim() }); addCaption('user', ev.transcript.trim()); }
+      break;
+    case 'output_audio_buffer.started':
+    case 'response.output_audio.delta':
+      if (!state.speaking) { state.speaking = true; $('orb').classList.remove('idle'); refreshStatus(); }
+      break;
+    case 'output_audio_buffer.stopped':
+    case 'output_audio_buffer.cleared':
+      state.speaking = false; $('orb').classList.add('idle'); refreshStatus(); break;
+    case 'response.output_audio_transcript.delta':
+    case 'response.audio_transcript.delta':
+      if (!state.live) { state.liveText = ''; state.live = addCaption('tutor', ''); }
+      state.liveText += ev.delta || '';
+      state.live.textContent = state.liveText;
+      break;
+    case 'response.output_audio_transcript.done':
+    case 'response.audio_transcript.done': {
+      const text = (ev.transcript || state.liveText || '').trim();
+      if (text) state.transcript.push({ role: 'tutor', text });
+      if (state.live) state.live.textContent = text;
+      state.live = null; state.liveText = '';
+      scheduleHint(text);
+      break;
+    }
+    case 'error':
+      console.warn('[realtime]', ev.error); break;
+  }
+}
+function send(obj) { try { state.dc?.readyState === 'open' && state.dc.send(JSON.stringify(obj)); } catch {} }
+function sendText(text) {
+  text = String(text || '').trim();
+  if (!text || !state.dc) return;
+  if (state.speaking) { send({ type: 'response.cancel' }); send({ type: 'output_audio_buffer.clear' }); }
+  send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } });
+  send({ type: 'response.create' });
+  state.transcript.push({ role: 'user', text });
+  addCaption('user', text);
+  $('chips').classList.add('hide');
+  clearTimeout(hintTimer);
+}
+
+// ---------- Start ----------
+async function start() {
+  if (!JWT) return overlay('Not signed in', 'Please login again from the app.', 'Go back');
+  const micP = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  micP.catch(() => {});
+  if (TUTOR) $('tutorFace').src = `/static/tutors/${TUTOR}.webp`;
+
+  let session;
+  try {
+    session = await api('/api/calls/start', { mode: 'voice', audience: AUDIENCE, tutorId: TUTOR || undefined });
+  } catch (e) {
+    if (e.code === 'LIMIT_REACHED') { toApp({ type: 'limit', message: e.message }); return overlay('Daily limit reached', e.message, 'Go back'); }
+    if (e.status === 401) { toApp({ type: 'auth' }); return overlay('Session expired', 'Please login again.', 'Go back'); }
+    return overlay('Could not connect', e.message, 'Go back');
+  }
+  state.callId = session.callId;
+  state.allowed = session.allowedSeconds;
+  state.tutorName = session.tutorName || 'Ivora';
+  $('tutorFace').src = `/static/tutors/${session.tutorId || TUTOR || 'ivora'}.webp`;
+  $('modeText').textContent = `${session.audience?.emoji || '💬'} ${session.audience?.title || 'Voice chat'} · ${state.tutorName}`;
+  showStarters(session.audience?.starters);
+  setStatus(`Connecting to ${state.tutorName}…`);
+
+  try {
+    state.mic = await micP;
+    state.micLevel = analyser(state.mic);
+    const pc = new RTCPeerConnection();
+    state.pc = pc;
+    const out = new Audio(); out.autoplay = true;
+    pc.ontrack = (e) => { out.srcObject = e.streams[0]; out.play().catch(() => {}); state.aiLevel = analyser(e.streams[0]); };
+    pc.addTrack(state.mic.getAudioTracks()[0], state.mic);
+    const dc = pc.createDataChannel('oai-events');
+    state.dc = dc;
+    dc.addEventListener('message', (m) => { try { onEvent(JSON.parse(m.data)); } catch {} });
+    const dcOpen = new Promise((r) => dc.addEventListener('open', r, { once: true }));
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    const sdpRes = await fetch('https://api.openai.com/v1/realtime/calls', {
+      method: 'POST', body: offer.sdp, headers: { Authorization: 'Bearer ' + session.openai.clientSecret, 'Content-Type': 'application/sdp' },
+    });
+    if (!sdpRes.ok) throw new Error('Voice connection failed (' + sdpRes.status + ')');
+    await pc.setRemoteDescription({ type: 'answer', sdp: await sdpRes.text() });
+    pc.addEventListener('connectionstatechange', () => { if (['failed', 'disconnected'].includes(pc.connectionState) && !state.ending) endChat('network'); });
+    await dcOpen;
+    send({ type: 'response.create' }); // the tutor says hello first
+    $('orb').classList.remove('connecting'); $('orb').classList.add('idle');
+    state.ctx?.resume?.();
+    refreshStatus();
+    startTimer();
+    requestAnimationFrame(animate);
+    toApp({ type: 'started', callId: state.callId });
+  } catch (e) {
+    console.error(e);
+    const denied = e?.name === 'NotAllowedError';
+    cleanup();
+    overlay(denied ? 'Microphone blocked' : 'Could not connect', denied ? 'Please allow microphone access for Ivora AI in your phone settings.' : 'Check your internet and try again.', 'Go back');
+    toApp({ type: 'error', message: e?.message || 'connect_failed' });
+  }
+}
+
+function cleanup() {
+  clearInterval(state.tick); clearTimeout(hintTimer);
+  try { state.dc?.close(); } catch {}
+  try { state.pc?.close(); } catch {}
+  try { state.mic?.getTracks().forEach((t) => t.stop()); } catch {}
+  try { state.ctx?.close(); } catch {}
+}
+async function endChat(reason = 'user') {
+  if (state.ending) return;
+  state.ending = true;
+  const durationSeconds = state.startedAt ? Math.round((Date.now() - state.startedAt) / 1000) : 0;
+  if (state.liveText.trim()) state.transcript.push({ role: 'tutor', text: state.liveText.trim() });
+  cleanup();
+  if (!state.callId) return toApp({ type: 'closed' });
+  const spoke = state.transcript.some((t) => t.role === 'user');
+  overlay('Nice talking! 🎉', spoke ? 'Preparing your feedback…' : 'See you next time.');
+  try { await api(`/api/calls/${state.callId}/end`, { transcript: state.transcript, durationSeconds }); } catch (e) { console.warn(e); }
+  toApp({ type: spoke ? 'ended' : 'closed', callId: state.callId, reason });
+}
+
+// ---------- Controls ----------
+const input = $('textIn');
+input.addEventListener('input', () => $('sendBtn').classList.toggle('show', input.value.trim().length > 0));
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendText(input.value); input.value = ''; $('sendBtn').classList.remove('show'); } });
+$('sendBtn').addEventListener('click', () => { sendText(input.value); input.value = ''; $('sendBtn').classList.remove('show'); input.blur(); });
+$('micBtn').addEventListener('click', () => {
+  state.muted = !state.muted;
+  state.mic?.getAudioTracks().forEach((t) => (t.enabled = !state.muted));
+  $('micBtn').classList.toggle('off', state.muted);
+  $('micOn').style.display = state.muted ? 'none' : 'block';
+  $('micOff').style.display = state.muted ? 'block' : 'none';
+  toast(state.muted ? 'Mic off — you can type instead' : 'Mic on — speak anytime');
+  refreshStatus();
+});
+$('endBtn').addEventListener('click', () => endChat('user'));
+$('ovBtn').addEventListener('click', () => toApp({ type: 'closed' }));
+function openSheet() { $('sheet').classList.add('open'); $('sheetBg').classList.add('open'); }
+function closeSheet() { $('sheet').classList.remove('open'); $('sheetBg').classList.remove('open'); }
+$('plusBtn').addEventListener('click', openSheet);
+$('sheetBg').addEventListener('click', closeSheet);
+$('optCaptions').addEventListener('click', () => { const c = $('captions'); c.classList.toggle('hidden'); $('capState').textContent = c.classList.contains('hidden') ? 'Off' : 'On'; });
+$('optSlow').addEventListener('click', () => { closeSheet(); sendText('Please speak more slowly and use simpler words.'); });
+$('optHindi').addEventListener('click', () => { closeSheet(); sendText('Please explain your last answer in simple Hindi, then continue in English.'); });
+$('optRepeat').addEventListener('click', () => { closeSheet(); sendText('Can you please repeat that?'); });
+window.ivoraEndCall = () => endChat('back');
+
+start();
+</script>
+</body>
+</html>

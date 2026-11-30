@@ -235,6 +235,13 @@ const assert = (c, m) => {
     assert(i.rows.length >= 1 && i.me.xp > 0, 'india board wrong');
     return `rank #${c.me.rank} in ${c.city}, ${c.me.xp} XP this week`;
   });
+  await step('voice chat modes (public)', async () => {
+    const r = await call('GET', '/api/voice/audiences');
+    const ids = r.audiences.map((a) => a.id);
+    assert(['kids', 'home', 'student', 'work', 'everyday'].every((x) => ids.includes(x)), 'modes missing');
+    assert(r.audiences.every((a) => a.starters?.length && !a.rules), 'bad shape');
+    return ids.join(', ');
+  });
   await step('tutors roster', async () => {
     const r = await call('GET', '/api/tutors');
     assert(r.tutors.length === 4, 'tutors missing');
@@ -295,6 +302,13 @@ const assert = (c, m) => {
     return `order ${o.orderId.slice(0, 12)}…, wallet txns=${w.transactions.length}`;
   });
 
+  await step('voice chat session (audio only, kids mode)', async () => {
+    const r = await call('POST', '/api/calls/start', { mode: 'voice', audience: 'kids' });
+    assert(r.openai.clientSecret && r.simli === null && r.audience.id === 'kids', 'voice session wrong');
+    const e = await call('POST', `/api/calls/${r.callId}/end`, { transcript: [], durationSeconds: 3 });
+    assert(e.call, 'end failed');
+    return `voice=${r.voice}, ${r.allowedSeconds}s allowed`;
+  }, ['openai']);
   await step('invite a friend: code → friend bonus → inviter reward after first practice', async () => {
     const mine = await call('GET', '/api/referral');
     assert(mine.code && mine.code.length >= 6, 'no code');

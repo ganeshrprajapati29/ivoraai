@@ -47,7 +47,7 @@ function buildTutorInstructions(user, scenario, extra = {}) {
   const name = user.name || 'the learner';
   const native = user.nativeLanguage || 'Hindi';
   const interests = user.interests?.length ? user.interests.join(', ') : 'everyday life';
-  const { memories = [], lesson = null, lessonContent = null, tutor = null, mode = 'talk', followUp = '', recentTopics = [] } = extra;
+  const { memories = [], lesson = null, lessonContent = null, tutor = null, mode = 'talk', followUp = '', recentTopics = [], audience = null } = extra;
 
   if (mode === 'onboarding') {
     return [
@@ -67,7 +67,10 @@ function buildTutorInstructions(user, scenario, extra = {}) {
 
   const lines = [
     ...persona(tutor),
-    `You are on a face-to-face video call with ${name}. Their native language is ${native}. Their goal: ${user.goal || 'speak English confidently'}. Interests: ${interests}.`,
+    mode === 'voice'
+      ? `This is a VOICE chat with ${name} (audio only, like a phone call) inside the app. ${name} can also type a message instead of speaking — treat typed messages like spoken ones, and if they type, gently encourage them to also say it out loud.`
+      : '',
+    `You are ${mode === 'voice' ? 'talking' : 'on a face-to-face video call'} with ${name}. Their native language is ${native}. Their goal: ${user.goal || 'speak English confidently'}. Interests: ${interests}.`,
     LEVEL_STYLE[user.level] || LEVEL_STYLE.beginner,
   ];
   if (memories.length) {
@@ -89,6 +92,9 @@ function buildTutorInstructions(user, scenario, extra = {}) {
       `5) Finish by praising one specific thing and telling them one thing to practise next.`,
       lessonContent?.practicePrompt ? `A good first practice question: ${lessonContent.practicePrompt}` : ''
     );
+  } else if (mode === 'voice' && audience) {
+    lines.push(`Voice chat mode: ${audience.title} — ${audience.subtitle}.`, ...audience.rules.map((r) => `- ${r}`));
+    if (recentTopics.length) lines.push(`Recently discussed: ${recentTopics.join(', ')} — bring something new.`);
   } else if (mode === 'help') {
     lines.push(
       `This is an "Ask me anything" call. ${name} can ask any English doubt — grammar, meaning of a word, how to say something, pronunciation, an email or a message they need to write.`,
@@ -156,7 +162,7 @@ async function createRealtimeClientSecret({ user, scenario, safetyId, extra = {}
   if (!res.ok || !data.value) {
     throw providerError('openai', res.status, data);
   }
-  return { value: data.value, expiresAt: data.expires_at, model: config.openai.realtimeModel };
+  return { value: data.value, expiresAt: data.expires_at, model: config.openai.realtimeModel, voice: extra.tutor?.voice || config.openai.voice };
 }
 
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));

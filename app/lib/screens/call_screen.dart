@@ -30,8 +30,12 @@ Future<void> startHelpCall(BuildContext context) => _start(context, scenarioId: 
 Future<void> startWelcomeCall(BuildContext context, String tutorId) =>
     _start(context, scenarioId: 'onboarding', mode: 'onboarding', tutorId: tutorId, free: true);
 
+/// ChatGPT/Gemini-style voice chat (audio only, animated orb). [audience]: kids, home, student, work, everyday.
+Future<void> startVoiceChat(BuildContext context, String audience) =>
+    _start(context, scenarioId: 'voice', mode: 'voice', audience: audience);
+
 Future<void> _start(BuildContext context,
-    {required String scenarioId, String? lessonId, String? mode, String? tutorId, bool free = false}) async {
+    {required String scenarioId, String? lessonId, String? mode, String? tutorId, String? audience, bool free = false}) async {
   final status = await Permission.microphone.request();
   if (!context.mounted) return;
   if (!status.isGranted) {
@@ -51,15 +55,15 @@ Future<void> _start(BuildContext context,
     MaterialPageRoute(
       builder: (_) => AppConfig.demo
           ? DemoCallScreen(scenarioId: scenarioId)
-          : CallScreen(scenarioId: scenarioId, lessonId: lessonId, mode: mode, tutorId: tutorId ?? s.user?.tutorId),
+          : CallScreen(scenarioId: scenarioId, lessonId: lessonId, mode: mode, tutorId: tutorId ?? s.user?.tutorId, audience: audience),
     ),
   );
 }
 
 class CallScreen extends StatefulWidget {
   final String scenarioId;
-  final String? lessonId, mode, tutorId;
-  const CallScreen({super.key, required this.scenarioId, this.lessonId, this.mode, this.tutorId});
+  final String? lessonId, mode, tutorId, audience;
+  const CallScreen({super.key, required this.scenarioId, this.lessonId, this.mode, this.tutorId, this.audience});
   @override
   State<CallScreen> createState() => _CallScreenState();
 }
@@ -126,7 +130,7 @@ class _CallScreenState extends State<CallScreen> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('End this call?'),
+        title: Text(widget.mode == 'voice' ? 'End this voice chat?' : 'End this call?'),
         content: Text(widget.mode == 'onboarding' ? 'You can finish setting up without video.' : 'You\'ll get your feedback right after.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep talking')),
@@ -147,7 +151,10 @@ class _CallScreenState extends State<CallScreen> {
   Widget build(BuildContext context) {
     final token = context.read<AppState>().token ?? '';
     final tid = widget.tutorId ?? context.read<AppState>().user?.tutorId;
-    final url = '${AppConfig.apiBaseUrl}/call#token=${Uri.encodeComponent(token)}&scenario=${widget.scenarioId}${widget.lessonId == null ? '' : '&lesson=${widget.lessonId}'}${widget.mode == null ? '' : '&mode=${widget.mode}'}${tid == null ? '' : '&tutor=$tid'}';
+    final voice = widget.mode == 'voice';
+    final url = voice
+        ? '${AppConfig.apiBaseUrl}/voice#token=${Uri.encodeComponent(token)}&audience=${widget.audience ?? 'everyday'}${tid == null ? '' : '&tutor=$tid'}'
+        : '${AppConfig.apiBaseUrl}/call#token=${Uri.encodeComponent(token)}&scenario=${widget.scenarioId}${widget.lessonId == null ? '' : '&lesson=${widget.lessonId}'}${widget.mode == null ? '' : '&mode=${widget.mode}'}${tid == null ? '' : '&tutor=$tid'}';
 
     return PopScope(
       canPop: false,
@@ -155,8 +162,11 @@ class _CallScreenState extends State<CallScreen> {
         if (!didPop) _confirmLeave();
       },
       child: Scaffold(
-        backgroundColor: IvoraColors.paper,
-        body: InAppWebView(
+        backgroundColor: voice ? const Color(0xFFFBFBFC) : IvoraColors.paper,
+        body: SafeArea(
+          top: voice,
+          bottom: voice,
+          child: InAppWebView(
           initialUrlRequest: URLRequest(url: WebUri(url)),
           initialSettings: InAppWebViewSettings(
             javaScriptEnabled: true,
@@ -179,6 +189,7 @@ class _CallScreenState extends State<CallScreen> {
               showSnack(context, 'Could not reach Ivora. Check your internet.');
             }
           },
+        ),
         ),
       ),
     );

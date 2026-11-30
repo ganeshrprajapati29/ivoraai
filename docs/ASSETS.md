@@ -26,6 +26,7 @@ In the app: `app/assets/…` (resized + converted to WebP; videos re-encoded, mu
 | Leaderboard | 3D `trophy` |
 | Invite friends | `images/goals/goal_daily.webp` photo, 3D `premium` |
 | Certificates | `images/certification/certificate_hero.webp`, 3D `certificate`, `lesson` illustration |
+| Voice chat (ChatGPT/Gemini style) | orb = Mixkit video 51105 (clouds, circle crop) — `backend/public/voice/orb.mp4` + `app/assets/video/voice_orb.mp4`; mode cards use `kids_learning`, `daily_goal`, `lesson`, `interview`, `roleplay`; steps use 3D `pronunciation`, `translate`, `roleplay`, `grammar` |
 | Premium | `videos/premium/premium-hero.mp4`, 3D `premium` crown |
 | Notifications | 3D icons per type, `notifications` illustration when empty |
 | Profile | tutor video, 3D icon on every row |

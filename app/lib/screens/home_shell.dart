@@ -10,6 +10,7 @@ import 'certificates_screen.dart';
 import 'wallet_screen.dart';
 import 'notifications_screen.dart';
 import 'invite_screen.dart';
+import 'voice_chat_screen.dart';
 import 'vocab_screen.dart';
 import 'leaderboard_screen.dart';
 
@@ -38,6 +39,8 @@ class _HomeShellState extends State<HomeShell> {
         nav.push(MaterialPageRoute(builder: (_) => const WalletScreen()));
       case 'notifications':
         nav.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+      case 'voice':
+        nav.push(MaterialPageRoute(builder: (_) => const VoiceChatScreen()));
       case 'invite':
         nav.push(MaterialPageRoute(builder: (_) => const InviteScreen()));
       case 'vocab':

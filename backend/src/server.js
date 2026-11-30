@@ -46,6 +46,11 @@ app.get('/call', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, '..', 'public', 'call.html'));
 });
+// ChatGPT/Gemini-style voice chat page (audio only) that the app opens in a WebView
+app.get('/voice', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, '..', 'public', 'voice.html'));
+});
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.use('/media', express.static(UPLOAD_DIR, { maxAge: '30d', fallthrough: false }));
 app.use(mediaRoutes); // /api/voice/*, /api/me/photo, /certificates/:code

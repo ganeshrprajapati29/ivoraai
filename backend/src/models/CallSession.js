@@ -14,6 +14,7 @@ const callSessionSchema = new mongoose.Schema(
     scenarioId: { type: String, default: 'free_talk' },
     lessonId: { type: String },
     mode: { type: String, default: 'talk' },
+    audience: { type: String },
     tutorId: { type: String },
     status: { type: String, enum: ['active', 'ended'], default: 'active' },
     startedAt: { type: Date, default: Date.now },

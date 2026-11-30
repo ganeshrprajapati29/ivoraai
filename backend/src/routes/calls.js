@@ -15,6 +15,7 @@ const { createSimliSessionToken } = require('../services/simli');
 const { todayUsage } = require('./user');
 const { saveWords } = require('../models/Vocab');
 const { confidenceFor } = require('../services/confidence');
+const { getAudience, publicAudiences } = require('../services/audiences');
 
 const router = express.Router();
 
@@ -22,6 +23,9 @@ const router = express.Router();
 router.get('/scenarios', (req, res) => {
   res.json({ scenarios: scenarios.map(({ brief, ...s }) => s) });
 });
+
+// GET /api/voice/audiences (public) — the Voice Chat modes (Kids, Ghar, Students, Office, Everyday)
+router.get('/voice/audiences', (req, res) => res.json({ audiences: publicAudiences() }));
 
 router.use('/calls', requireAuth);
 
@@ -31,7 +35,7 @@ router.post(
   '/calls/start',
   asyncH(async (req, res) => {
     const user = req.user;
-    const mode = ['onboarding', 'help', 'lesson', 'talk'].includes(req.body?.mode) ? req.body.mode : req.body?.lessonId ? 'lesson' : 'talk';
+    const mode = ['onboarding', 'help', 'lesson', 'talk', 'voice'].includes(req.body?.mode) ? req.body.mode : req.body?.lessonId ? 'lesson' : 'talk';
     const onboarding = mode === 'onboarding';
     const usage = todayUsage(user);
     if (!onboarding && usage.remainingSeconds < 20) {
@@ -47,8 +51,10 @@ router.post(
     await CallSession.updateMany({ user: user._id, status: 'active' }, { status: 'ended', endedAt: new Date() });
 
     const lesson = mode === 'lesson' ? lessonIndex[req.body?.lessonId] || null : null;
-    const scenario =
-      mode === 'help'
+    const audience = mode === 'voice' ? getAudience(req.body?.audience) : null;
+    const scenario = audience
+      ? { id: 'voice', title: `Voice chat · ${audience.title}`, emoji: audience.emoji, brief: '' }
+      : mode === 'help'
         ? { id: 'help', title: 'Ask me anything', emoji: '💡', brief: '' }
         : onboarding
           ? { id: 'onboarding', title: 'Welcome call', emoji: '👋', brief: '' }
@@ -75,7 +81,8 @@ router.post(
     }
 
     const [simliToken, openai] = await Promise.all([
-      createSimliSessionToken({ maxSessionLength: allowedSeconds + 15, faceId: tutor.faceId }),
+      // Voice chat is audio only: no avatar session needed (faster, cheaper)
+      mode === 'voice' ? Promise.resolve(null) : createSimliSessionToken({ maxSessionLength: allowedSeconds + 15, faceId: tutor.faceId }),
       createRealtimeClientSecret({
         user,
         scenario,
@@ -88,6 +95,7 @@ router.post(
           mode,
           followUp: mode === 'talk' ? user.nextOpener || '' : '',
           recentTopics: (user.recentTopics || []).slice(-5),
+          audience,
         },
       }),
     ]);
@@ -102,6 +110,7 @@ router.post(
       lessonId: lesson?.id,
       mode,
       tutorId: tutor.id,
+      audience: audience?.id,
       allowedSeconds,
     });
 
@@ -112,11 +121,14 @@ router.post(
         ? { id: 'lesson', title: lesson.title, emoji: lesson.emoji }
         : { id: scenario.id, title: scenario.title, emoji: scenario.emoji },
       lessonId: lesson?.id || null,
-      simli: { sessionToken: simliToken },
+      simli: simliToken ? { sessionToken: simliToken } : null,
+      audience: audience ? { id: audience.id, title: audience.title, emoji: audience.emoji, starters: audience.starters } : null,
+      voice: openai.voice,
       openai: { clientSecret: openai.value, model: openai.model },
       mode,
       tutor: { id: tutor.id, name: tutor.name },
       tutorName: tutor.name,
+      tutorId: tutor.id,
     });
   })
 );
