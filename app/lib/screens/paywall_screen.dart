@@ -5,6 +5,7 @@ import '../models.dart';
 import '../services/app_state.dart';
 import '../services/payments.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
 
@@ -96,7 +97,19 @@ class _PaywallScreenState extends State<PaywallScreen> {
       body: GlowBackground(
         child: SafeArea(
           child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), children: [
-            const Center(child: Art('crown', width: 84)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: SizedBox(
+                height: 230,
+                child: Stack(fit: StackFit.expand, children: [
+                  const LoopVideo(asset: 'assets/video/premium_hero.mp4', poster: 'assets/video/premium_hero_poster.jpg', alignment: Alignment(0, -.2)),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Transform.translate(offset: const Offset(0, 4), child: const Icon3D('premium', size: 64)),
+                  ),
+                ]),
+              ),
+            ),
             const SizedBox(height: 14),
             Text(widget.limitReached ? 'You\'ve used today\'s free minutes' : 'Ivora Premium',
                 textAlign: TextAlign.center, style: t.headlineMedium),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../services/voice.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
 
@@ -114,8 +115,10 @@ class _PlacementScreenState extends State<PlacementScreen> {
             child: Padding(
               padding: const EdgeInsets.all(28),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const LiveTutor(size: 140),
-                const SizedBox(height: 24),
+                const Illus('assessment', height: 150),
+                const SizedBox(height: 12),
+                const LiveTutor(size: 84),
+                const SizedBox(height: 18),
                 Text('Find your level', style: t.headlineMedium),
                 const SizedBox(height: 8),
                 Text('12 quick questions, about 3 minutes. They get harder as you go.',

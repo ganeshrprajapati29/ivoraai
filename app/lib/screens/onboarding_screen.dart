@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/media.dart';
 import 'plan_screen.dart';
 
 /// Ivora asks one question per screen, so setup feels like the start of a conversation.
@@ -84,9 +85,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   /// A page where Ivora "asks" the question.
-  Widget _ask(String question, String hint, Widget child) {
+  Widget _ask(String question, String hint, Widget child, {String? art}) {
     final t = Theme.of(context).textTheme;
     return ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
+      if (art != null) ...[
+        Center(child: Illus(art, height: 120)),
+        const SizedBox(height: 14),
+      ],
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const TutorBadge(size: 48),
         const SizedBox(width: 12),
@@ -170,24 +175,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       style: Theme.of(context).textTheme.titleLarge,
                       decoration: const InputDecoration(hintText: 'Your name'),
                       onChanged: (_) => setState(() {}),
-                    )),
+                    ),
+                    art: 'ai_tutor'),
                 _ask('Nice to meet you${first.isEmpty ? '' : ', $first'}! Which language do you speak at home?',
                     'If you get stuck, I\'ll explain in this language.',
-                    _chips(_languages, (o) => _native == o, (o) => _native = o)),
+                    _chips(_languages, (o) => _native == o, (o) => _native = o), art: 'language'),
                 _ask('How comfortable are you speaking English?', 'Be honest. I\'ll match my speed and words to you.',
                     Column(
                         children: _levels
                             .map((l) => ChoiceTile(
                                 label: l.$2, sub: l.$3, selected: _level == l.$1, onTap: () => setState(() => _level = l.$1)))
-                            .toList())),
+                            .toList()),
+                    art: 'assessment'),
                 _ask('What do you want English for?', 'I\'ll suggest practice that fits.',
                     Column(
                         children: _goals
                             .map((g) => ChoiceTile(
                                 emoji: g.$2, label: g.$1, selected: _goal == g.$1, onTap: () => setState(() => _goal = g.$1)))
-                            .toList())),
+                            .toList()),
+                    art: 'goal'),
                 _ask('What do you like talking about?', 'Pick a few. Our chats will feel more natural.',
-                    _chips(_interestOptions, _interests.contains, (o) => _interests.contains(o) ? _interests.remove(o) : _interests.add(o))),
+                    _chips(_interestOptions, _interests.contains, (o) => _interests.contains(o) ? _interests.remove(o) : _interests.add(o)),
+                    art: 'roleplay'),
                 _ask('How much time can you give each day?', 'A little every day works better than a lot once a week.',
                     Column(
                         children: [5, 10, 15, 20, 30]
@@ -196,7 +205,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 sub: m <= 5 ? 'Easy' : m <= 10 ? 'Regular' : m <= 20 ? 'Serious' : 'Intense',
                                 selected: _minutes == m,
                                 onTap: () => setState(() => _minutes = m)))
-                            .toList())),
+                            .toList()),
+                    art: 'daily_goal'),
                 _ask('Ready for our first call?', 'I need your microphone to hear you. Find a quiet spot — mistakes are welcome here.',
                     const Panel(
                       child: Row(children: [
@@ -204,7 +214,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         SizedBox(width: 14),
                         Expanded(child: Text('Earphones give the clearest sound.', style: TextStyle(fontSize: 15.5))),
                       ]),
-                    )),
+                    ),
+                    art: 'pronunciation'),
               ],
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
 import '../services/voice.dart';
@@ -127,7 +128,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen())),
                 child: Row(children: [
-                  const Icon(Icons.bookmark_added_rounded, color: IvoraColors.blue),
+                  const Icon3D('saved', size: 28),
                   const SizedBox(width: 10),
                   Expanded(child: Text('${r.wordsSaved} new word${r.wordsSaved == 1 ? '' : 's'} saved to My words', style: t.bodyMedium)),
                   const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
@@ -181,11 +182,17 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   Widget _heading(String title, String? sub) {
     final t = Theme.of(context).textTheme;
+    const icons = {'Say it better': 'grammar', 'Words to keep': 'vocabulary', 'For next time': 'target'};
     return Padding(
       padding: const EdgeInsets.only(top: 30, bottom: 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: t.titleLarge),
-        if (sub != null) Text(sub, style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (icons[title] != null) ...[Icon3D(icons[title]!, size: 34), const SizedBox(width: 10)],
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: t.titleLarge),
+            if (sub != null) Text(sub, style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
+          ]),
+        ),
       ]),
     );
   }

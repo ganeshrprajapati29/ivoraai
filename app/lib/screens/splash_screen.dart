@@ -6,6 +6,15 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(body: Center(child: IvoraWordmark(width: 240)));
+    return const Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          IvoraMark(size: 112),
+          SizedBox(height: 22),
+          IvoraWordmark(width: 200),
+        ]),
+      ),
+    );
   }
 }

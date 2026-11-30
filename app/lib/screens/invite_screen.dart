@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 
 /// Invite a friend: share your code, your friend gets wallet money, you get paid when they practise.
@@ -59,11 +60,13 @@ class _InviteScreenState extends State<InviteScreen> {
       body: r == null
           ? Center(child: _error != null ? Text(_error!) : const CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 28), children: [
+              PhotoCard(asset: Media.photo('goal_daily'), height: 170, alignment: const Alignment(0, -.2), shade: false),
+              const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
                 decoration: BoxDecoration(gradient: IvoraColors.brandDiagonal, borderRadius: BorderRadius.circular(26)),
                 child: Column(children: [
-                  const Text('🎁', style: TextStyle(fontSize: 46)),
+                  const Icon3D('premium', size: 52),
                   const SizedBox(height: 8),
                   Text('Give ₹${r.friendBonus}, get ₹${r.inviterBonus}',
                       textAlign: TextAlign.center, style: t.headlineMedium?.copyWith(color: Colors.white)),

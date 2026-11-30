@@ -7,6 +7,7 @@ import '../services/app_state.dart';
 import '../services/demo_backend.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/media.dart';
 
 class OtpScreen extends StatefulWidget {
   final String countryCode;
@@ -89,6 +90,8 @@ class _OtpScreenState extends State<OtpScreen> {
       appBar: AppBar(),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(24, 4, 24, 24), children: [
+          const Center(child: Illus('secure_login', height: 130)),
+          const SizedBox(height: 16),
           Text('Enter the code', style: t.headlineLarge),
           const SizedBox(height: 10),
           Text.rich(TextSpan(style: t.bodyLarge?.copyWith(color: IvoraColors.slate), children: [

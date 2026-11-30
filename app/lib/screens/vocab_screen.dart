@@ -4,6 +4,7 @@ import '../models.dart';
 import '../services/app_state.dart';
 import '../services/voice.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
@@ -95,6 +96,8 @@ class _VocabScreenState extends State<VocabScreen> {
             decoration: BoxDecoration(gradient: IvoraColors.brandDiagonal, borderRadius: BorderRadius.circular(24)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
+                const Illus('saved_words', height: 64),
+                const SizedBox(width: 12),
                 _stat('$_total', 'saved'),
                 _stat('$_due', 'to revise'),
                 _stat('$_mastered', 'mastered'),
@@ -144,7 +147,7 @@ class _VocabScreenState extends State<VocabScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 40),
               child: Column(children: [
-                const Art('empty_bell', width: 120),
+                const Illus('saved_words', height: 130),
                 const SizedBox(height: 14),
                 Text(_filter == 'all' ? 'No words yet' : 'Nothing here', style: t.titleLarge),
                 const SizedBox(height: 6),
@@ -328,7 +331,7 @@ class _VocabReviewScreenState extends State<VocabReviewScreen> {
           child: finished
               ? Column(children: [
                   const Spacer(),
-                  const Text('🎉', style: TextStyle(fontSize: 64)),
+                  const Illus('vocabulary', height: 140),
                   const SizedBox(height: 12),
                   Text('Revision done!', style: t.headlineMedium),
                   const SizedBox(height: 6),

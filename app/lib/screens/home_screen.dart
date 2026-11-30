@@ -7,6 +7,7 @@ import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
+import '../widgets/media.dart';
 import '../widgets/progress_widgets.dart';
 import 'call_screen.dart';
 import 'lesson_screen.dart';
@@ -88,9 +89,9 @@ class HomeScreenState extends State<HomeScreen> {
             Row(children: [
               const IvoraWordmark(width: 86),
               const Spacer(),
-              _Pill(icon: Icons.local_fire_department_rounded, color: IvoraColors.amber, value: '${u.streak}', onTap: widget.onOpenProgress),
+              _Pill(icon: 'streak', value: '${u.streak}', onTap: widget.onOpenProgress),
               const SizedBox(width: 6),
-              _Pill(icon: Icons.bolt_rounded, color: IvoraColors.blue, value: '${u.xp}', onTap: widget.onOpenProgress),
+              _Pill(icon: 'xp', value: '${u.xp}', onTap: widget.onOpenProgress),
               IconButton(
                 onPressed: () => _then(Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
                 icon: Badge(
@@ -120,7 +121,7 @@ class HomeScreenState extends State<HomeScreen> {
             Row(children: [
               Expanded(
                 child: _QuickTile(
-                  emoji: '💡',
+                  icon: 'grammar',
                   title: 'Ask a doubt',
                   sub: 'Grammar, words, emails',
                   onTap: () => _then(startHelpCall(context)),
@@ -129,7 +130,7 @@ class HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: _QuickTile(
-                  emoji: '📚',
+                  icon: 'vocabulary',
                   title: 'My words',
                   sub: (h?.vocabDue ?? 0) > 0 ? '${h!.vocabDue} to revise' : '${h?.vocabTotal ?? 0} saved',
                   badge: (h?.vocabDue ?? 0) > 0,
@@ -179,6 +180,8 @@ class HomeScreenState extends State<HomeScreen> {
                 onTap: widget.onOpenProgress,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
+                    const Icon3D('streak', size: 24),
+                    const SizedBox(width: 8),
                     Text('This week', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                     const Spacer(),
                     Text('${h.weekPractised}/7 days', style: t.bodySmall),
@@ -206,7 +209,7 @@ class HomeScreenState extends State<HomeScreen> {
               ]),
               const SizedBox(height: 8),
               SizedBox(
-                height: 150,
+                height: 196,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: roleplays.length,
@@ -246,7 +249,14 @@ class _TutorHero extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          GestureDetector(onTap: onAvatar, child: TutorAvatar(tutorId: tutorId, size: 78, listenToVoice: true)),
+          GestureDetector(
+            onTap: onAvatar,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+              child: TutorVideo(tutorId: tutorId, width: 92, height: 118, radius: 19),
+            ),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -303,10 +313,10 @@ class _TutorHero extends StatelessWidget {
 }
 
 class _QuickTile extends StatelessWidget {
-  final String emoji, title, sub;
+  final String icon, title, sub;
   final bool badge;
   final VoidCallback onTap;
-  const _QuickTile({required this.emoji, required this.title, required this.sub, required this.onTap, this.badge = false});
+  const _QuickTile({required this.icon, required this.title, required this.sub, required this.onTap, this.badge = false});
   @override
   Widget build(BuildContext context) => Panel(
         color: IvoraColors.paper,
@@ -317,7 +327,7 @@ class _QuickTile extends StatelessWidget {
             isLabelVisible: badge,
             smallSize: 10,
             backgroundColor: IvoraColors.red,
-            child: Text(emoji, style: const TextStyle(fontSize: 24)),
+            child: Icon3D(icon, size: 34),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -354,7 +364,7 @@ class _TaskRow extends StatelessWidget {
                 height: 46,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: IvoraColors.mist, borderRadius: BorderRadius.circular(14)),
-                child: Text(task.emoji, style: const TextStyle(fontSize: 22)),
+                child: Icon3D(const {'lesson': 'lessons', 'call': 'roleplay', 'vocab': 'saved', 'roleplay': 'interview'}[task.type] ?? 'target', size: 32),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -399,37 +409,50 @@ class _RoleplayCard extends StatelessWidget {
   const _RoleplayCard({required this.sc, required this.forYou, required this.onTap});
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 150,
-        child: Panel(
+        width: 156,
+        child: Material(
           color: IvoraColors.paper,
-          padding: const EdgeInsets.all(14),
-          onTap: onTap,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text(sc.emoji, style: const TextStyle(fontSize: 30)),
-              const Spacer(),
-              if (forYou)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(gradient: IvoraColors.brand, borderRadius: BorderRadius.circular(20)),
-                  child: const Text('For you', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600)),
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: IvoraColors.line)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Stack(children: [
+                  Image.asset(Media.scenario(sc.id), height: 112, width: double.infinity, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(height: 112, color: IvoraColors.mist, alignment: Alignment.center, child: Text(sc.emoji, style: const TextStyle(fontSize: 34)))),
+                  if (forYou)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(gradient: IvoraColors.brand, borderRadius: BorderRadius.circular(20)),
+                        child: const Text('For you', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${sc.emoji}  ${sc.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                    const SizedBox(height: 2),
+                    Text(sc.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: IvoraColors.slate, fontSize: 12, height: 1.3)),
+                  ]),
                 ),
-            ]),
-            const Spacer(),
-            Text(sc.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, height: 1.25)),
-            const SizedBox(height: 2),
-            Text(sc.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: IvoraColors.slate, fontSize: 12, height: 1.3)),
-          ]),
+              ]),
+            ),
+          ),
         ),
       );
 }
 
 class _Pill extends StatelessWidget {
-  final IconData icon;
-  final Color color;
+  final String icon;
   final String value;
   final VoidCallback? onTap;
-  const _Pill({required this.icon, required this.color, required this.value, this.onTap});
+  const _Pill({required this.icon, required this.value, this.onTap});
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
@@ -437,7 +460,7 @@ class _Pill extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
           decoration: BoxDecoration(color: IvoraColors.mist, borderRadius: BorderRadius.circular(40)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 19, color: color),
+            Icon3D(icon, size: 20),
             const SizedBox(width: 4),
             Text(value, style: const TextStyle(fontWeight: FontWeight.w600, color: IvoraColors.ink)),
           ]),

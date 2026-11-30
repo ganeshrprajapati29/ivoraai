@@ -1,73 +1,89 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
-import 'phone_login_screen.dart';
 import '../widgets/brand_art.dart';
+import '../widgets/common.dart';
+import '../widgets/media.dart';
+import 'phone_login_screen.dart';
 
+/// First screen: the designer's welcome video on top, the promise and one button below.
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final h = MediaQuery.of(context).size.height;
     return Scaffold(
-      body: GlowBackground(child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-          child: Column(children: [
-            const IvoraWordmark(width: 150),
-            const Spacer(),
-            // Tutor + a live-looking opening line
-            Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-              const TutorAvatar(tutorId: 'ivora', size: 180),
-              const Positioned(left: -70, bottom: 4, child: TutorAvatar(tutorId: 'arjun', size: 64)),
-              const Positioned(left: -40, top: 6, child: TutorAvatar(tutorId: 'meera', size: 52)),
-              const Positioned(right: -56, bottom: -6, child: TutorAvatar(tutorId: 'kabir', size: 58)),
-              Positioned(
-                top: -18,
-                right: -64,
-                child: _Bubble('Hi! I\'m Ivora.\nHow was your day?'),
-              ),
-            ]),
-            const SizedBox(height: 44),
-            Text('Speak English like you\'re\non a call with a friend',
-                textAlign: TextAlign.center, style: t.headlineLarge),
-            const SizedBox(height: 12),
-            Text(
-              'Video-call practice with 4 AI tutors. Speak Hindi when you\'re stuck — they\'ll teach you the English.',
-              textAlign: TextAlign.center,
-              style: t.bodyLarge?.copyWith(color: IvoraColors.slate),
-            ),
-            const Spacer(),
-            PrimaryButton(
-              label: 'Get started',
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneLoginScreen())),
-            ),
-            const SizedBox(height: 14),
-            Text('Your tutors are AI, not real people.', style: t.bodySmall),
-          ]),
+      backgroundColor: IvoraColors.paper,
+      body: Stack(children: [
+        // Hero video (designer: welcome-hero.mp4)
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: h * .6,
+          child: LoopVideo(
+            asset: 'assets/video/welcome_hero.mp4',
+            poster: 'assets/video/welcome_hero_poster.jpg',
+            alignment: const Alignment(0, -.3),
+          ),
         ),
-      )),
+        // Fade the video into the white page
+        Positioned(
+          top: h * .32,
+          left: 0,
+          right: 0,
+          height: h * .29,
+          child: const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+            child: Column(children: [
+              Align(
+                alignment: Alignment.topLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .88), borderRadius: BorderRadius.circular(16)),
+                  child: const IvoraWordmark(width: 110),
+                ),
+              ),
+              const Spacer(),
+              // The four tutors
+              SizedBox(
+                height: 64,
+                child: Stack(alignment: Alignment.center, children: [
+                  for (final (i, id) in const ['meera', 'ivora', 'arjun', 'kabir'].indexed)
+                    Transform.translate(offset: Offset((i - 1.5) * 46, 0), child: TutorAvatar(tutorId: id, size: 58)),
+                ]),
+              ),
+              const SizedBox(height: 18),
+              Text('Speak English like you\'re\non a call with a friend', textAlign: TextAlign.center, style: t.headlineLarge),
+              const SizedBox(height: 12),
+              Text(
+                'Video-call practice with 4 AI tutors. Speak Hindi when you\'re stuck — they\'ll teach you the English.',
+                textAlign: TextAlign.center,
+                style: t.bodyLarge?.copyWith(color: IvoraColors.slate),
+              ),
+              const SizedBox(height: 26),
+              PrimaryButton(
+                label: 'Get started',
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PhoneLoginScreen())),
+              ),
+              const SizedBox(height: 12),
+              Text('Your tutors are AI, not real people.', style: t.bodySmall),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
-}
-
-class _Bubble extends StatelessWidget {
-  final String text;
-  const _Bubble(this.text);
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: IvoraColors.paper,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(18),
-            topRight: Radius.circular(18),
-            bottomRight: Radius.circular(18),
-            bottomLeft: Radius.circular(4),
-          ),
-          boxShadow: [BoxShadow(color: IvoraColors.ink.withValues(alpha: .08), blurRadius: 20, offset: const Offset(0, 8))],
-        ),
-        child: Text(text, style: const TextStyle(fontSize: 13.5, height: 1.35, color: IvoraColors.ink)),
-      );
 }

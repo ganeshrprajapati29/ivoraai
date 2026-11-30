@@ -29,23 +29,40 @@ dependencies:
   timezone: '>=0.9.4 <0.11.0'
   firebase_core: '>=3.6.0 <5.0.0'
   firebase_messaging: '>=15.1.0 <17.0.0'
+  video_player: ^2.9.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: '>=4.0.0 <7.0.0'
   flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
 
 flutter:
   uses-material-design: true
   assets:
     - assets/brand/
     - assets/svg/
+    - assets/tutors/
+    - assets/icons3d/
+    - assets/illus/
+    - assets/photos/
+    - assets/roleplay/
+    - assets/video/
 
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/brand/launcher_icon.png
-  adaptive_icon_background: '#FFFFFF'
+  adaptive_icon_background: assets/brand/launcher_background.png
   adaptive_icon_foreground: assets/brand/launcher_foreground.png
   remove_alpha_ios: true
+
+flutter_native_splash:
+  color: '#FFFFFF'
+  image: assets/brand/splash_v_small.png
+  android_12:
+    color: '#FFFFFF'
+    image: assets/brand/splash_v.png
+  ios: true
+  web: false

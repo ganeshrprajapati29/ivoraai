@@ -5,6 +5,7 @@ import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
+import '../widgets/media.dart';
 
 /// Shown right after setup (welcome call or manual): your level, a "where you'll be" timeline,
 /// when to remind you every day, your city for the leaderboard and an optional invite code.
@@ -148,17 +149,24 @@ class _PlanScreenState extends State<PlanScreen> {
                   Panel(
                     color: IvoraColors.paper,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Your plan', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      Row(children: [
+                        const Icon3D('target', size: 30),
+                        const SizedBox(width: 10),
+                        Text('Your plan', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      ]),
                       const SizedBox(height: 14),
                       _Timeline(weeks: weeks, from: _levelNames[u.level] ?? '', to: _nextLevel[u.level] ?? ''),
                       const SizedBox(height: 16),
-                      _row(Icons.videocam_rounded, '${u.dailyGoalMinutes} min video practice with ${s.tutor.name} every day'),
-                      _row(Icons.menu_book_rounded, 'One short lesson at a real-life place'),
-                      _row(Icons.auto_awesome_rounded, 'Feedback and new words after every call'),
+                      _row('minutes', '${u.dailyGoalMinutes} min video practice with ${s.tutor.name} every day'),
+                      _row('lessons', 'One short lesson at a real-life place'),
+                      _row('vocabulary', 'Feedback and new words after every call'),
                     ]),
                   ),
                   const SizedBox(height: 24),
-                  Text('When should we remind you?', style: t.titleLarge),
+                  Row(children: [
+                    Expanded(child: Text('When should we remind you?', style: t.titleLarge)),
+                    const Illus('notifications', height: 52),
+                  ]),
                   const SizedBox(height: 4),
                   Text('Same time every day builds the habit.', style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
                   const SizedBox(height: 14),
@@ -192,7 +200,10 @@ class _PlanScreenState extends State<PlanScreen> {
                     onTap: _custom,
                   ),
                   const SizedBox(height: 26),
-                  Text('Your city', style: t.titleLarge),
+                  Row(children: [
+                    Expanded(child: Text('Your city', style: t.titleLarge)),
+                    const Icon3D('trophy', size: 44),
+                  ]),
                   const SizedBox(height: 4),
                   Text('Compete with learners near you on the weekly leaderboard.',
                       style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
@@ -242,10 +253,10 @@ class _PlanScreenState extends State<PlanScreen> {
     );
   }
 
-  Widget _row(IconData i, String text) => Padding(
+  Widget _row(String icon, String text) => Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Row(children: [
-          Icon(i, size: 20, color: IvoraColors.blue),
+          Icon3D(icon, size: 26),
           const SizedBox(width: 10),
           Expanded(child: Text(text, style: const TextStyle(fontSize: 14.5))),
         ]),

@@ -4,6 +4,7 @@ import '../models.dart';
 import '../services/app_state.dart';
 import '../services/voice.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
 import 'call_screen.dart';
@@ -403,6 +404,8 @@ class _LessonScreenState extends State<LessonScreen> {
     return Column(children: [
       Expanded(
         child: ListView(padding: const EdgeInsets.fromLTRB(24, 30, 24, 12), children: [
+          if (passed) const Center(child: Icon3D('trophy', size: 72)),
+          if (passed) const SizedBox(height: 10),
           Center(child: ScoreRing(score: score, size: 150, label: 'quiz score', color: scoreColor(score))),
           const SizedBox(height: 18),
           Text(passed ? 'Lesson complete!' : 'Almost there', textAlign: TextAlign.center, style: t.headlineMedium),
@@ -415,7 +418,7 @@ class _LessonScreenState extends State<LessonScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen())),
               child: Row(children: [
-                const Icon(Icons.bookmark_added_rounded, color: IvoraColors.blue),
+                const Icon3D('saved', size: 28),
                 const SizedBox(width: 10),
                 Expanded(child: Text('${r['wordsSaved']} phrases saved to My words for revision', style: t.bodyMedium)),
                 const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
@@ -428,7 +431,7 @@ class _LessonScreenState extends State<LessonScreen> {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(gradient: IvoraColors.brand, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
-                const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 40),
+                const Icon3D('certificate', size: 46),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

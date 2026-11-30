@@ -38,8 +38,10 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: bash setup_platforms.sh
 
-      - name: App icon
-        run: dart run flutter_launcher_icons
+      - name: App icon + launch screen
+        run: |
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
 
       - name: Static check
         run: flutter analyze --no-fatal-infos --no-fatal-warnings

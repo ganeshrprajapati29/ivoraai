@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 import 'otp_screen.dart';
 
@@ -52,6 +53,8 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Center(child: Illus('phone_otp', height: 150)),
+            const SizedBox(height: 18),
             Text('What\'s your WhatsApp number?', style: t.headlineLarge),
             const SizedBox(height: 10),
             Text('We\'ll send a 6-digit code on WhatsApp. No password needed.',

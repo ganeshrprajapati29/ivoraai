@@ -146,7 +146,8 @@ class _CallScreenState extends State<CallScreen> {
   @override
   Widget build(BuildContext context) {
     final token = context.read<AppState>().token ?? '';
-    final url = '${AppConfig.apiBaseUrl}/call#token=${Uri.encodeComponent(token)}&scenario=${widget.scenarioId}${widget.lessonId == null ? '' : '&lesson=${widget.lessonId}'}${widget.mode == null ? '' : '&mode=${widget.mode}'}${widget.tutorId == null ? '' : '&tutor=${widget.tutorId}'}';
+    final tid = widget.tutorId ?? context.read<AppState>().user?.tutorId;
+    final url = '${AppConfig.apiBaseUrl}/call#token=${Uri.encodeComponent(token)}&scenario=${widget.scenarioId}${widget.lessonId == null ? '' : '&lesson=${widget.lessonId}'}${widget.mode == null ? '' : '&mode=${widget.mode}'}${tid == null ? '' : '&tutor=$tid'}';
 
     return PopScope(
       canPop: false,

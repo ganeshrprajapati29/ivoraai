@@ -6,6 +6,7 @@ import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
+import '../widgets/media.dart';
 import 'call_screen.dart';
 import 'onboarding_screen.dart';
 
@@ -78,6 +79,14 @@ class _NameScreenState extends State<NameScreen> {
                 ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const IvoraWordmark(width: 100),
                     const Spacer(),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(gradient: IvoraColors.brandDiagonal, borderRadius: BorderRadius.circular(30)),
+                        child: const TutorVideo(tutorId: 'ivora', width: 150, height: 190, radius: 26),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
                     Text('What should we call you?', style: t.headlineLarge),
                     const SizedBox(height: 8),
                     Text('Your tutor will use this name on your video calls.',
@@ -153,7 +162,21 @@ class _TutorCard extends StatelessWidget {
           boxShadow: selected ? [BoxShadow(color: IvoraColors.blue.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 8))] : null,
         ),
         child: Column(children: [
-          Expanded(child: TutorAvatar(tutorId: tutor.id, size: 96, ring: selected)),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFE6F6FF), Color(0xFFEDE6FF)]),
+                ),
+                child: selected
+                    ? LoopVideo(asset: Media.tutorVideo(tutor.id), poster: Media.tutorPoster(tutor.id), alignment: const Alignment(0, -.6))
+                    : Image.asset(Media.full(tutor.id), fit: BoxFit.cover, alignment: Alignment.topCenter,
+                        errorBuilder: (_, __, ___) => Center(child: TutorAvatar(tutorId: tutor.id, size: 90, ring: false))),
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           Text(tutor.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),

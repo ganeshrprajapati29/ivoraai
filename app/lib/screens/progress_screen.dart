@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 import 'feedback_screen.dart';
 import 'leaderboard_screen.dart';
@@ -53,12 +54,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
         color: IvoraColors.blue,
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 28), children: [
-          Text('Your progress', style: t.headlineMedium),
-          const SizedBox(height: 20),
           Row(children: [
-            Expanded(child: _big(Icons.local_fire_department_rounded, IvoraColors.amber, '${u.streak}', 'day streak')),
-            Expanded(child: _big(Icons.schedule_rounded, IvoraColors.cyan, '${u.totalMinutes}', 'minutes spoken')),
-            Expanded(child: _big(Icons.bolt_rounded, IvoraColors.violet, '${u.xp}', 'XP')),
+            Expanded(child: Text('Your progress', style: t.headlineMedium)),
+            const Illus('progress', height: 64),
+          ]),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: _big('streak', '${u.streak}', 'day streak')),
+            Expanded(child: _big('minutes', '${u.totalMinutes}', 'minutes spoken')),
+            Expanded(child: _big('xp', '${u.xp}', 'XP')),
           ]),
           const SizedBox(height: 24),
           if (p == null)
@@ -78,7 +82,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             Panel(
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen())),
               child: Row(children: [
-                const Text('📚', style: TextStyle(fontSize: 26)),
+                const Icon3D('vocabulary', size: 36),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -156,7 +160,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       },
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Text('🏆', style: TextStyle(fontSize: 22)),
+          const Icon3D('trophy', size: 28),
           const SizedBox(width: 10),
           Expanded(
             child: Text(b.scope == 'city' && b.city != null ? 'This week in ${b.city}' : 'This week in India',
@@ -181,8 +185,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
-  Widget _big(IconData icon, Color c, String v, String l) => Column(children: [
-        Icon(icon, color: c, size: 26),
+  Widget _big(String icon, String v, String l) => Column(children: [
+        Icon3D(icon, size: 40),
         const SizedBox(height: 4),
         Text(v, style: Theme.of(context).textTheme.headlineMedium),
         Text(l, style: Theme.of(context).textTheme.bodySmall),

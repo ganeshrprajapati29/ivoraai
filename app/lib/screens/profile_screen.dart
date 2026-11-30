@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 import 'paywall_screen.dart';
 import 'certificates_screen.dart';
@@ -194,8 +195,7 @@ class ProfileScreen extends StatelessWidget {
           ),
         const SizedBox(height: 18),
         Text('Learning', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
-        _row(context, 'Your tutor', s.tutor.name,
-            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TutorsScreen()))),
+        _tutorRow(context, s.tutor.id, s.tutor.name),
         _row(context, 'English level', _levels[u.level] ?? u.level,
             () => _pick(context, 'Your English level', _levels, u.level, 'level')),
         _row(context, 'Explain mistakes in', u.nativeLanguage, () => _pick(
@@ -264,6 +264,37 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  Widget _tutorRow(BuildContext context, String id, String name) => InkWell(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TutorsScreen())),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: IvoraColors.line))),
+          child: Row(children: [
+            TutorVideo(tutorId: id, width: 44, height: 56, radius: 12),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Your tutor', style: Theme.of(context).textTheme.titleMedium)),
+            Text(name, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: IvoraColors.slate)),
+            const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),
+          ]),
+        ),
+      );
+
+  static const _rowIcons = {
+    'English level': 'level',
+    'Explain mistakes in': 'translate',
+    'Daily goal': 'target',
+    'Main goal': 'interview',
+    'My words': 'vocabulary',
+    'Certificates': 'certificate',
+    'Retake level test': 'grammar',
+    'Invite friends': 'premium',
+    'Leaderboard': 'trophy',
+    'City': 'roleplay',
+    'Wallet': 'xp',
+    'Plan': 'premium',
+    'Reminder time': 'minutes',
+  };
+
   Widget _row(BuildContext context, String title, String value, VoidCallback? onTap, {bool danger = false}) {
     final t = Theme.of(context).textTheme;
     return InkWell(
@@ -272,6 +303,7 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: IvoraColors.line))),
         child: Row(children: [
+          if (_rowIcons[title] != null) ...[Icon3D(_rowIcons[title]!, size: 28), const SizedBox(width: 12)],
           Expanded(child: Text(title, style: t.titleMedium?.copyWith(color: danger ? IvoraColors.red : IvoraColors.ink))),
           if (value.isNotEmpty) Text(value, style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
           if (onTap != null && !danger) const Icon(Icons.chevron_right_rounded, color: IvoraColors.slate),

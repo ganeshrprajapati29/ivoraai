@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/brand_art.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -16,11 +17,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   List<InboxItem>? _items;
 
   static const _icons = {
-    'reminder': (Icons.alarm_rounded, IvoraColors.blue),
-    'streak': (Icons.local_fire_department_rounded, IvoraColors.amber),
-    'certificate': (Icons.workspace_premium_rounded, IvoraColors.violet),
-    'lesson': (Icons.school_rounded, IvoraColors.cyan),
-    'payment': (Icons.account_balance_wallet_rounded, IvoraColors.green),
+    'reminder': ('minutes', IvoraColors.blue),
+    'streak': ('streak', IvoraColors.amber),
+    'certificate': ('certificate', IvoraColors.violet),
+    'lesson': ('lessons', IvoraColors.cyan),
+    'payment': ('premium', IvoraColors.green),
+    'info': ('roleplay', IvoraColors.blue),
   };
 
   @override
@@ -53,7 +55,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           : items.isEmpty
               ? Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Art('empty_bell', width: 150),
+                    const Illus('notifications', height: 150),
                     const SizedBox(height: 14),
                     Text('All caught up', style: t.titleLarge),
                     Text('Reminders and achievements will show up here.', style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
@@ -67,14 +69,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     separatorBuilder: (_, __) => const Divider(indent: 76),
                     itemBuilder: (_, i) {
                       final n = items[i];
-                      final ic = _icons[n.type] ?? (Icons.notifications_rounded, IvoraColors.blue);
+                      final ic = _icons[n.type] ?? ('roleplay', IvoraColors.blue);
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                         leading: Container(
                           width: 44,
                           height: 44,
+                          padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(shape: BoxShape.circle, color: ic.$2.withValues(alpha: .12)),
-                          child: Icon(ic.$1, color: ic.$2),
+                          child: Icon3D(ic.$1, size: 30),
                         ),
                         title: Text(n.title, style: t.titleMedium?.copyWith(fontWeight: n.read ? FontWeight.w400 : FontWeight.w600)),
                         subtitle: Text('${n.body}\n${DateFormat('d MMM, h:mm a').format(n.date)}', style: t.bodySmall),

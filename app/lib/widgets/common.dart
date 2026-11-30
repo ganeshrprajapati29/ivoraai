@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../services/app_state.dart';
 import '../theme.dart';
+import 'media.dart';
 
 /// Full IVORA wordmark with tagline.
 class IvoraWordmark extends StatelessWidget {
@@ -7,16 +10,16 @@ class IvoraWordmark extends StatelessWidget {
   const IvoraWordmark({super.key, this.width = 220});
   @override
   Widget build(BuildContext context) =>
-      Image.asset('assets/brand/wordmark.png', width: width, filterQuality: FilterQuality.high);
+      Image.asset('assets/brand/wordmark_tagline.webp', width: width, filterQuality: FilterQuality.high);
 }
 
-/// Glossy "A" app mark.
+/// The IVORA "V" app mark (designer tile).
 class IvoraMark extends StatelessWidget {
   final double size;
   const IvoraMark({super.key, this.size = 40});
   @override
   Widget build(BuildContext context) =>
-      Image.asset('assets/brand/icon_a.png', width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.high);
+      Image.asset('assets/brand/v_tile.webp', width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.high);
 }
 
 /// Kept for older call sites.
@@ -31,12 +34,22 @@ class IvoraLogo extends StatelessWidget {
 class TutorBadge extends StatefulWidget {
   final double size;
   final bool speaking;
-  const TutorBadge({super.key, this.size = 120, this.speaking = false});
+  final String? tutorId;
+  const TutorBadge({super.key, this.size = 120, this.speaking = false, this.tutorId});
   @override
   State<TutorBadge> createState() => _TutorBadgeState();
 }
 
 class _TutorBadgeState extends State<TutorBadge> with SingleTickerProviderStateMixin {
+  String _tutorId(BuildContext context) {
+    if (widget.tutorId != null) return widget.tutorId!;
+    try {
+      return Provider.of<AppState>(context).tutor.id;
+    } catch (_) {
+      return 'ivora';
+    }
+  }
+
   late final AnimationController _c =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
 
@@ -90,8 +103,20 @@ class _TutorBadgeState extends State<TutorBadge> with SingleTickerProviderStateM
           ),
           child: Container(
             decoration: const BoxDecoration(shape: BoxShape.circle, color: IvoraColors.paper),
-            padding: EdgeInsets.all(s * .2),
-            child: const IvoraMark(size: 200),
+            padding: EdgeInsets.all(s * .025),
+            child: ClipOval(
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0xFFE6F6FF), Color(0xFFEDE6FF)]),
+                ),
+                child: Image.asset(
+                  Media.portrait(_tutorId(context)),
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  errorBuilder: (_, __, ___) => Padding(padding: EdgeInsets.all(s * .18), child: const IvoraMark(size: 200)),
+                ),
+              ),
+            ),
           ),
         );
       },

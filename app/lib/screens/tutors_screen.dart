@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../services/voice.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
 
@@ -45,7 +46,18 @@ class TutorsScreen extends StatelessWidget {
                     border: Border.all(color: on ? IvoraColors.blue : IvoraColors.line, width: on ? 2 : 1),
                   ),
                   child: Row(children: [
-                    TutorAvatar(tutorId: tu.id, size: 64, ring: on),
+                    on
+                        ? TutorVideo(tutorId: tu.id, width: 76, height: 96, radius: 18)
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Container(
+                              width: 76,
+                              height: 96,
+                              color: IvoraColors.mist,
+                              child: Image.asset(Media.full(tu.id), fit: BoxFit.cover, alignment: Alignment.topCenter,
+                                  errorBuilder: (_, __, ___) => TutorAvatar(tutorId: tu.id, size: 64, ring: false)),
+                            ),
+                          ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

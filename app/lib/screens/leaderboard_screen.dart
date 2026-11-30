@@ -4,6 +4,7 @@ import '../config.dart';
 import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 
 /// Weekly XP leaderboard — learners in your city, or all of India. Resets every Monday.
@@ -107,6 +108,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 13)),
                 ]),
                 const Spacer(),
+                const Icon3D('trophy', size: 64),
+                const SizedBox(width: 10),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text('${b.myXp} XP', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
                   Text('${b.daysLeft} day${b.daysLeft == 1 ? '' : 's'} left', style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 13)),

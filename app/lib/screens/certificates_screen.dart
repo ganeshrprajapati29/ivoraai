@@ -7,6 +7,7 @@ import '../config.dart';
 import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
+import '../widgets/media.dart';
 import '../widgets/common.dart';
 
 class CertificatesScreen extends StatefulWidget {
@@ -47,7 +48,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(32),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.workspace_premium_outlined, size: 64, color: IvoraColors.slate),
+                      const Illus('lesson', height: 130),
                       const SizedBox(height: 14),
                       Text('No certificates yet', style: t.titleLarge),
                       const SizedBox(height: 6),
@@ -58,18 +59,34 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                 )
               : ListView.separated(
                   padding: const EdgeInsets.all(20),
-                  itemCount: items.length,
+                  itemCount: items.length + 1,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (_, i) {
-                    final c = items[i];
+                    if (i == 0) {
+                      return PhotoCard(
+                        asset: Media.photo('certificate_hero'),
+                        height: 150,
+                        alignment: const Alignment(0, -.4),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Text('${items.length} certificate${items.length == 1 ? '' : 's'} earned 🎓',
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white)),
+                          ),
+                        ),
+                      );
+                    }
+                    final c = items[i - 1];
                     return Panel(
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CertificateView(code: c.code))),
                       child: Row(children: [
                         Container(
                           width: 52,
                           height: 52,
-                          decoration: const BoxDecoration(shape: BoxShape.circle, gradient: IvoraColors.brandDiagonal),
-                          child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 28),
+                          decoration: const BoxDecoration(shape: BoxShape.circle, color: IvoraColors.mist),
+                          padding: const EdgeInsets.all(8),
+                          child: const Icon3D('certificate', size: 36),
                         ),
                         const SizedBox(width: 14),
                         Expanded(

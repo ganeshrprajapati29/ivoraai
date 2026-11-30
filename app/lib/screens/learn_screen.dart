@@ -5,6 +5,7 @@ import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/media.dart';
 import 'call_screen.dart';
 import 'certificates_screen.dart';
 import 'lesson_screen.dart';
@@ -92,7 +93,7 @@ class LearnScreenState extends State<LearnScreen> {
             Expanded(child: Text('Learn', style: t.headlineMedium)),
             TextButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CertificatesScreen())),
-              icon: const Icon(Icons.workspace_premium_rounded, color: IvoraColors.amber),
+              icon: const Icon3D('certificate', size: 24),
               label: Text('${u.certificates}'),
             ),
           ]),
@@ -108,7 +109,7 @@ class LearnScreenState extends State<LearnScreen> {
                   reload();
                 },
                 child: Row(children: [
-                  const Icon(Icons.explore_rounded, color: IvoraColors.blue, size: 30),
+                  const Illus('assessment', height: 52),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -162,9 +163,20 @@ class LearnScreenState extends State<LearnScreen> {
               ),
             ),
             if (level != null) ...[
-              const SizedBox(height: 6),
-              Text(level.subtitle, style: t.bodySmall),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              PhotoCard(
+                asset: Media.level(level.id),
+                height: 150,
+                alignment: const Alignment(0, -.3),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text(level.title, style: t.headlineMedium?.copyWith(color: Colors.white)),
+                    Text(level.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: .9))),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 18),
               for (var i = 0; i < level.units.length; i++) _area(level.units[i], i),
             ],
           ],

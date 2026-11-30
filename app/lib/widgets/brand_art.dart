@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/voice.dart';
 import '../theme.dart';
+import 'media.dart';
 
-/// Illustrated portrait of a tutor (original SVG art), with a gradient ring that glows while speaking.
+/// The tutor's portrait (designer 3D character), with a gradient ring that glows while speaking.
 class TutorAvatar extends StatelessWidget {
   final String tutorId;
   final double size;
@@ -14,7 +15,26 @@ class TutorAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final img = ClipOval(
-      child: SvgPicture.asset('assets/svg/tutor_$tutorId.svg', width: size, height: size, fit: BoxFit.cover),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFE6F6FF), Color(0xFFEDE6FF)],
+          ),
+        ),
+        child: Image.asset(
+          Media.portrait(tutorId),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => SvgPicture.asset('assets/svg/tutor_$tutorId.svg', width: size, height: size, fit: BoxFit.cover),
+        ),
+      ),
     );
     if (!ring) return img;
     Widget framed(bool speaking) => AnimatedContainer(
@@ -45,15 +65,12 @@ class TutorAvatar extends StatelessWidget {
   }
 }
 
-/// Soft brand-coloured glow behind a screen's content.
+/// Soft brand-coloured mesh behind a screen's content (designer background).
 class GlowBackground extends StatelessWidget {
   final Widget child;
   const GlowBackground({super.key, required this.child});
   @override
-  Widget build(BuildContext context) => Stack(children: [
-        Positioned.fill(child: SvgPicture.asset('assets/svg/bg_glow.svg', fit: BoxFit.cover)),
-        child,
-      ]);
+  Widget build(BuildContext context) => MeshBackground(child: child);
 }
 
 class Art extends StatelessWidget {
