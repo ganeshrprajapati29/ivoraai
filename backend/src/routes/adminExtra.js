@@ -561,6 +561,18 @@ module.exports = function mount(router, { need, audit, fail }) {
       rs.json({ ok: true, keys: keys.keyStatus() });
     })
   );
+  // Full .env editor
+  router.get('/env', need('owner'), (req, rs) => rs.json(keys.catalog()));
+  router.get('/env/status', need('admin'), asyncH(async (req, rs) => rs.json({ services: await keys.serviceStatus() })));
+  router.put(
+    '/env',
+    need('owner'),
+    asyncH(async (req, rs) => {
+      const changed = await keys.saveValues(req.body?.values || {}, req.admin.email);
+      await audit(req, req.admin, 'env.update', changed.join(', '));
+      rs.json({ ok: true, changed, ...keys.catalog(), services: req.body?.check ? await keys.serviceStatus() : undefined });
+    })
+  );
   router.post(
     '/keys/test',
     need('admin'),

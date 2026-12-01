@@ -140,6 +140,12 @@ async function getSettings() {
   return cached;
 }
 
+/** Re-reads settings now (after .env keys change in the admin console). */
+async function reloadSettings() {
+  loadedAt = 0;
+  return getSettings();
+}
+
 /** Synchronous view (last loaded values, or env defaults before the first load). */
 function settingsNow() {
   return cached || defaults();
@@ -183,4 +189,4 @@ async function setSecret(key, value, by = 'admin') {
 // Keep the cache warm so synchronous readers see admin changes quickly
 setInterval(() => getSettings().catch(() => {}), TTL).unref();
 
-module.exports = { Setting, getSettings, settingsNow, saveSettings, resetSettings, getSecret, setSecret, defaults };
+module.exports = { Setting, reloadSettings, getSettings, settingsNow, saveSettings, resetSettings, getSecret, setSecret, defaults };

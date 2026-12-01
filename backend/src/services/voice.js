@@ -5,8 +5,8 @@ const fs = require('fs');
 const { config } = require('../config');
 const { filePath, publicUrl } = require('../storage');
 
-const TTS_MODEL = process.env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts';
-const TTS_VOICE = process.env.OPENAI_TTS_VOICE || 'coral';
+const TTS_MODEL_ = () => process.env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts';
+const TTS_VOICE_ = () => process.env.OPENAI_TTS_VOICE || 'coral';
 const TTS_STYLE =
   'You are Ivora, a warm, cheerful and patient English coach. Speak clearly at a calm, natural pace, like a friendly tutor on a video call.';
 
@@ -14,7 +14,7 @@ const TTS_STYLE =
 async function speak(text, { slow = false } = {}) {
   const clean = String(text || '').trim().slice(0, 1200);
   if (!clean) throw new Error('Nothing to say');
-  const key = crypto.createHash('sha1').update(`${TTS_MODEL}|${TTS_VOICE}|${slow}|${clean}`).digest('hex');
+  const key = crypto.createHash('sha1').update(`${TTS_MODEL_()}|${TTS_VOICE_()}|${slow}|${clean}`).digest('hex');
   const name = `${key}.mp3`;
   const out = filePath('tts', name);
   if (fs.existsSync(out)) return publicUrl('tts', name);
@@ -23,8 +23,8 @@ async function speak(text, { slow = false } = {}) {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.openai.apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: TTS_MODEL,
-      voice: TTS_VOICE,
+      model: TTS_MODEL_(),
+      voice: TTS_VOICE_(),
       input: clean,
       instructions: slow ? `${TTS_STYLE} Speak slowly and stress each word so a learner can repeat it.` : TTS_STYLE,
       response_format: 'mp3',

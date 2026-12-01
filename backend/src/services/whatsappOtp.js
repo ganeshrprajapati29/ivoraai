@@ -13,7 +13,7 @@ const { config } = require('../config');
  * Custom (only if needed): set APITXT_SEND_URL to a URL containing {OTP} and {PHONE}/{MOBILE}
  * placeholders to call a different apitxt endpoint.
  */
-const DEFAULT_URL = process.env.APITXT_OTP_URL || 'https://apitxt.com/api/sendOTP';
+const DEFAULT_URL = () => process.env.APITXT_OTP_URL || 'https://apitxt.com/api/sendOTP';
 
 function fill(template, vars) {
   return template.replace(/\{(API_KEY|PHONE|MOBILE|CC|OTP)\}/g, (_, k) => vars[k] ?? '');
@@ -64,7 +64,7 @@ async function sendWhatsappOtp({ phone, countryCode, otp }) {
       init.body = fill(config.apitxt.postBody || '{}', vars);
     }
   } else {
-    url = DEFAULT_URL;
+    url = DEFAULT_URL();
     init = {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },

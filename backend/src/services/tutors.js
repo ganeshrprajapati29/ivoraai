@@ -13,44 +13,44 @@ const base = [
     name: 'Ivora',
     tagline: 'Warm, patient, your everyday coach',
     gender: 'female',
-    voice: env.TUTOR_VOICE_IVORA || 'marin',
+    get voice() { return env.TUTOR_VOICE_IVORA || 'marin'; },
     style: 'Warm, encouraging and patient. Celebrates small wins.',
     color: '#5B6BFF',
-    autoFace: env.SIMLI_FACE_FEMALE_1_ID || 'b9e5fba3-071a-4e35-896e-211c4d6eaa7b',
-    autoVoice: env.SIMLI_VOICE_FEMALE_1_ID || '3b554273-4299-48b9-9aaf-eefd438e3941', // Cartesia "Indian Lady"
+    get autoFace() { return env.SIMLI_FACE_FEMALE_1_ID || 'b9e5fba3-071a-4e35-896e-211c4d6eaa7b'; },
+    get autoVoice() { return env.SIMLI_VOICE_FEMALE_1_ID || '3b554273-4299-48b9-9aaf-eefd438e3941'; }, // Cartesia "Indian Lady"
   },
   {
     id: 'meera',
     name: 'Meera',
     tagline: 'Friendly, explains in easy Hindi too',
     gender: 'female',
-    voice: env.TUTOR_VOICE_MEERA || 'shimmer',
+    get voice() { return env.TUTOR_VOICE_MEERA || 'shimmer'; },
     style: 'Like a kind elder sister. Explains in simple Hindi whenever the learner is confused, then switches back to English.',
     color: '#E0559B',
-    autoFace: env.SIMLI_FACE_FEMALE_2_ID || 'cace3ef7-a4c4-425d-a8cf-a5358eb0c427',
-    autoVoice: env.SIMLI_VOICE_FEMALE_2_ID || 'ff1bb1a9-c582-4570-9670-5f46169d0fc8', // Cartesia "Indian Customer Support Lady"
+    get autoFace() { return env.SIMLI_FACE_FEMALE_2_ID || 'cace3ef7-a4c4-425d-a8cf-a5358eb0c427'; },
+    get autoVoice() { return env.SIMLI_VOICE_FEMALE_2_ID || 'ff1bb1a9-c582-4570-9670-5f46169d0fc8'; }, // Cartesia "Indian Customer Support Lady"
   },
   {
     id: 'arjun',
     name: 'Arjun',
     tagline: 'Interview & office English expert',
     gender: 'male',
-    voice: env.TUTOR_VOICE_ARJUN || 'cedar',
+    get voice() { return env.TUTOR_VOICE_ARJUN || 'cedar'; },
     style: 'Confident corporate trainer. Focuses on professional English, interviews and workplace communication.',
     color: '#22A6D8',
-    autoFace: env.SIMLI_FACE_MALE_1_ID || 'dd10cb5a-d31d-4f12-b69f-6db3383c006e',
-    autoVoice: env.SIMLI_VOICE_ARJUN_ID || '638efaaa-4d0c-442e-b701-3fae16aad012', // Cartesia "Indian Man"
+    get autoFace() { return env.SIMLI_FACE_MALE_1_ID || 'dd10cb5a-d31d-4f12-b69f-6db3383c006e'; },
+    get autoVoice() { return env.SIMLI_VOICE_ARJUN_ID || '638efaaa-4d0c-442e-b701-3fae16aad012'; }, // Cartesia "Indian Man"
   },
   {
     id: 'kabir',
     name: 'Kabir',
     tagline: 'Fun, casual, talks like a friend',
     gender: 'male',
-    voice: env.TUTOR_VOICE_KABIR || 'verse',
+    get voice() { return env.TUTOR_VOICE_KABIR || 'verse'; },
     style: 'Energetic and funny, uses everyday slang and pop culture, keeps things light.',
     color: '#8B1CFF',
-    autoFace: env.SIMLI_FACE_MALE_2_ID || '7e74d6e7-d559-4394-bd56-4923a3ab75ad',
-    autoVoice: env.SIMLI_VOICE_KABIR_ID || '638efaaa-4d0c-442e-b701-3fae16aad012', // Cartesia "Indian Man"
+    get autoFace() { return env.SIMLI_FACE_MALE_2_ID || '7e74d6e7-d559-4394-bd56-4923a3ab75ad'; },
+    get autoVoice() { return env.SIMLI_VOICE_KABIR_ID || '638efaaa-4d0c-442e-b701-3fae16aad012'; }, // Cartesia "Indian Man"
   },
 ];
 const ids = base.map((t) => t.id);

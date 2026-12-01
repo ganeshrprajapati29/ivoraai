@@ -1,55 +1,58 @@
 require('dotenv').config();
 
+// Values are read from process.env each time they are used, so keys saved in the admin console
+// (System → Server keys, services/keys.js) take effect at once. Only port, database and JWT secret need a restart.
+const E = process.env;
 const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
 const bool = (v, d = false) => (v === undefined || v === '' ? d : String(v).toLowerCase() === 'true');
 
 const config = {
-  port: num(process.env.PORT, 4000),
-  env: process.env.NODE_ENV || 'development',
-  publicBaseUrl: (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, ''),
-  jwtSecret: process.env.JWT_SECRET,
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '30d',
-  mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/ivora',
+  port: num(E.PORT, 4000),
+  env: E.NODE_ENV || 'development',
+  get publicBaseUrl() { return (E.PUBLIC_BASE_URL || '').replace(/\/$/, ''); },
+  jwtSecret: E.JWT_SECRET,
+  get jwtExpiresIn() { return E.JWT_EXPIRES_IN || '30d'; },
+  mongoUri: E.MONGODB_URI || 'mongodb://127.0.0.1:27017/ivora',
 
   openai: {
-    get apiKey() { return process.env.OPENAI_API_KEY; }, // may be set from the admin console (services/keys.js)
-    realtimeModel: process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime',
-    voice: process.env.OPENAI_REALTIME_VOICE || 'marin',
-    transcribeModel: process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe',
-    feedbackModel: process.env.OPENAI_FEEDBACK_MODEL || 'gpt-4o-mini',
+    get apiKey() { return E.OPENAI_API_KEY; },
+    get realtimeModel() { return E.OPENAI_REALTIME_MODEL || 'gpt-realtime'; },
+    get voice() { return E.OPENAI_REALTIME_VOICE || 'marin'; },
+    get transcribeModel() { return E.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe'; },
+    get feedbackModel() { return E.OPENAI_FEEDBACK_MODEL || 'gpt-4o-mini'; },
   },
 
   simli: {
-    get apiKey() { return process.env.SIMLI_API_KEY; },
-    get faceId() { return process.env.SIMLI_FACE_ID || 'b9e5fba3-071a-4e35-896e-211c4d6eaa7b'; },
-    apiUrl: (process.env.SIMLI_API_URL || 'https://api.simli.ai').replace(/\/$/, ''),
+    get apiKey() { return E.SIMLI_API_KEY; },
+    get faceId() { return E.SIMLI_FACE_ID || 'b9e5fba3-071a-4e35-896e-211c4d6eaa7b'; },
+    get apiUrl() { return (E.SIMLI_API_URL || 'https://api.simli.ai').replace(/\/$/, ''); },
   },
 
   apitxt: {
-    sendUrl: process.env.APITXT_SEND_URL,
-    apiKey: process.env.APITXT_API_KEY,
-    method: (process.env.APITXT_METHOD || 'GET').toUpperCase(),
-    channel: (process.env.APITXT_CHANNEL || 'whatsapp').toLowerCase(),
-    templateName: process.env.APITXT_WA_TEMPLATE_NAME,
-    templateId: process.env.APITXT_TEMPLATE_ID,
-    projectRefId: process.env.APITXT_PROJECT_REF_ID,
-    postBody: process.env.APITXT_POST_BODY,
-    authHeaderName: process.env.APITXT_AUTH_HEADER_NAME,
-    authHeaderValue: process.env.APITXT_AUTH_HEADER_VALUE,
+    get sendUrl() { return E.APITXT_SEND_URL; },
+    get apiKey() { return E.APITXT_API_KEY; },
+    get method() { return (E.APITXT_METHOD || 'GET').toUpperCase(); },
+    get channel() { return (E.APITXT_CHANNEL || 'whatsapp').toLowerCase(); },
+    get templateName() { return E.APITXT_WA_TEMPLATE_NAME; },
+    get templateId() { return E.APITXT_TEMPLATE_ID; },
+    get projectRefId() { return E.APITXT_PROJECT_REF_ID; },
+    get postBody() { return E.APITXT_POST_BODY; },
+    get authHeaderName() { return E.APITXT_AUTH_HEADER_NAME; },
+    get authHeaderValue() { return E.APITXT_AUTH_HEADER_VALUE; },
   },
 
   otp: {
-    length: num(process.env.OTP_LENGTH, 6),
-    expirySeconds: num(process.env.OTP_EXPIRY_SECONDS, 300),
-    resendSeconds: num(process.env.OTP_RESEND_SECONDS, 30),
-    maxAttempts: num(process.env.OTP_MAX_ATTEMPTS, 5),
-    devMode: bool(process.env.OTP_DEV_MODE, false),
+    get length() { return num(E.OTP_LENGTH, 6); },
+    get expirySeconds() { return num(E.OTP_EXPIRY_SECONDS, 300); },
+    get resendSeconds() { return num(E.OTP_RESEND_SECONDS, 30); },
+    get maxAttempts() { return num(E.OTP_MAX_ATTEMPTS, 5); },
+    get devMode() { return bool(E.OTP_DEV_MODE, false); },
   },
 
   plans: {
-    freeDailyMinutes: num(process.env.FREE_DAILY_MINUTES, 5),
-    premiumDailyMinutes: num(process.env.PREMIUM_DAILY_MINUTES, 60),
-    maxCallSeconds: num(process.env.MAX_CALL_SECONDS, 900),
+    get freeDailyMinutes() { return num(E.FREE_DAILY_MINUTES, 5); },
+    get premiumDailyMinutes() { return num(E.PREMIUM_DAILY_MINUTES, 60); },
+    get maxCallSeconds() { return num(E.MAX_CALL_SECONDS, 900); },
   },
 };
 

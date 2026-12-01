@@ -556,6 +556,25 @@ const assert = (c, m) => {
     await admin('PUT', '/keys/DID_API_KEY', { value: '' });
     assert(process.env.DID_API_KEY === before, 'not restored');
   });
+  await step('admin: every .env value editable, live at once, validated', async () => {
+    const c = await admin('GET', '/env');
+    const total = c.groups.reduce((n, g) => n + g.keys.length, 0);
+    assert(total > 80, `only ${total} keys`);
+    const { config } = require('../src/config');
+    const before = config.otp.length;
+    await admin('PUT', '/env', { values: { OTP_LENGTH: '4', FEATURE_BADGES: 'false' } });
+    assert(config.otp.length === 4, 'OTP_LENGTH not live');
+    const cfg = await call('GET', '/api/app-config');
+    assert(cfg.features.badges === false, 'feature default not live');
+    let bad = false;
+    try { await admin('PUT', '/env', { values: { RAZORPAY_KEY_ID: 'nope' } }); } catch { bad = true; }
+    assert(bad, 'invalid Razorpay id accepted');
+    await admin('PUT', '/env', { values: { OTP_LENGTH: '', FEATURE_BADGES: '' } });
+    assert(config.otp.length === before, 'reset failed');
+    const st = await admin('GET', '/env/status');
+    assert(st.services && 'simli' in st.services, 'status');
+    return `${total} keys in ${c.groups.length} groups`;
+  });
   await step('admin: calls, payments, curriculum, certificates, audit, admins', async () => {
     await admin('GET', '/calls');
     await admin('GET', '/payments');

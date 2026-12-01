@@ -48,6 +48,8 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     wallet: '<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>',
     send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 5l3 3M15 7l2 2"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     chart: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
     chev: '<path d="m9 6 6 6-6 6"/>',
     theater: '<path d="M2 10s2-6 10-6 10 6 10 6-2 8-10 8S2 10 2 10z"/><path d="M8 10h.01M16 10h.01M9 14s1 1 3 1 3-1 3-1"/>',
@@ -284,7 +286,7 @@
     ] },
     { group: 'System', items: [
       { id: 'system', label: 'System health', icon: 'pulse', sub: 'API keys, providers and server status' },
-      { id: 'keys', label: 'API keys', icon: 'shield', role: 'owner', v: 'keys', sub: 'Paste Simli, OpenAI, Razorpay and D-ID keys — live instantly, stored encrypted' },
+      { id: 'keys', label: 'Server keys (.env)', icon: 'key', role: 'owner', v: 'keys', sub: 'Every backend key and setting — save here and it is live at once (encrypted)' },
       { id: 'admins', label: 'Admins & roles', icon: 'shield', role: 'owner', sub: 'Who can access this console' },
       { label: 'Audit', icon: 'list', role: 'admin', children: [
         { id: 'audit', label: 'Audit log', sub: 'Every change made in the console' },
@@ -756,7 +758,7 @@
     const sa = s.simliAuto || {};
     const voiceSel = (cur) => `<select class="input" name="simliVoiceId">${(cartesia.some(([v]) => v === cur) ? cartesia : [[cur, cur]].concat(cartesia)).map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     $('#page').innerHTML = `${readOnly()}
-      <div class="card"><header><h2>How live calls work</h2><a class="btn sm" href="#/keys">API keys & test call</a></header>
+      <div class="card"><header><h2>How live calls work</h2><a class="btn sm" href="#/keys">Server keys & test call</a></header>
         <div class="setting"><div class="t"><b>Call engine</b><small><b>Simli Auto</b> (recommended): Simli runs the whole tutor — listens, thinks, speaks in an Indian-English Cartesia voice and moves the face. Needs only the Simli key.<br><b>OpenAI Realtime</b>: OpenAI is the brain and voice, Simli/D-ID only draw the face. Needs OpenAI credits. D-ID tutors always use this.</small></div>
           <select class="input" id="engine" style="width:200px"><option value="simli_auto">Simli Auto</option><option value="realtime">OpenAI Realtime</option></select></div>
         <form class="form cols" id="saF" style="margin-top:12px">
@@ -1162,37 +1164,99 @@
   };
 
 
-  // ---------- API keys ----------
+  // ---------- Server keys (.env) ----------
+  const svcLabel = { simli: 'Simli video tutor', openai: 'OpenAI', razorpay: 'Razorpay', otp: 'WhatsApp OTP', firebase: 'Firebase push', did: 'D-ID' };
+  const svcPill = (v) => {
+    const t = String(v || 'not_configured');
+    const cls = t.startsWith('ok') ? 'ok' : t === 'not_configured' ? '' : t.startsWith('dev') ? 'warn' : 'bad';
+    const txt = { not_configured: 'not set', invalid_key: 'wrong key', no_credits: 'no credits', unreachable: 'unreachable' }[t] || t;
+    return `<span class="pill ${cls}">${esc(txt)}</span>`;
+  };
+  const srcPill = (k) => ({ console: '<span class="pill ok">saved in admin</span>', env: '<span class="pill info">from .env</span>', default: '<span class="pill">default</span>', missing: '<span class="pill bad">required</span>', empty: '<span class="pill">not set</span>' }[k.source] || '');
+  function envInput(k) {
+    const ph = k.default ? `default: ${k.default}` : '';
+    if (k.secret) {
+      const big = k.type === 'textarea-secret';
+      const hint = k.preview ? `saved ${k.preview} — paste to replace` : 'paste here';
+      return big
+        ? `<textarea class="input mono" rows="3" data-env="${k.key}" data-secret placeholder="${esc(hint)}"></textarea>`
+        : `<div class="row nowrap"><input class="input mono" type="password" autocomplete="new-password" data-env="${k.key}" data-secret placeholder="${esc(hint)}"><button type="button" class="btn sm" data-eye title="Show">${ic('eye')}</button></div>`;
+    }
+    if (k.type === 'bool') return `<select class="input" data-env="${k.key}" data-orig="${esc(k.source === 'default' ? '' : k.value)}"><option value="">Default (${esc(k.default || 'off')})</option><option value="true" ${k.source !== 'default' && k.value === 'true' ? 'selected' : ''}>On</option><option value="false" ${k.source !== 'default' && k.value === 'false' ? 'selected' : ''}>Off</option></select>`;
+    if (k.type === 'select') return `<select class="input" data-env="${k.key}" data-orig="${esc(k.source === 'default' ? '' : k.value)}"><option value="">Default (${esc(k.default || '—')})</option>${k.options.map((o) => `<option ${k.source !== 'default' && k.value === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    if (k.type === 'textarea') return `<textarea class="input" rows="3" data-env="${k.key}" data-orig="${esc(k.value)}" placeholder="${esc(ph)}">${esc(k.value)}</textarea>`;
+    return `<input class="input ${k.type === 'number' ? '' : 'mono'}" ${k.type === 'number' ? 'type="number" step="any"' : ''} data-env="${k.key}" data-orig="${esc(k.source === 'default' ? '' : k.value)}" value="${esc(k.source === 'default' ? '' : k.value)}" placeholder="${esc(ph)}">`;
+  }
+  let envServices = null;
   VIEWS.keys = async () => {
-    const d = await api('/keys');
-    const groups = {};
-    d.keys.forEach((k) => (groups[k.group] = groups[k.group] || []).push(k));
-    const src = (k) => (k.source === 'console' ? '<span class="pill ok">saved here</span>' : k.source === 'env' ? '<span class="pill info">from .env</span>' : k.optional ? '<span class="pill">optional</span>' : '<span class="pill failed">missing</span>');
-    $('#page').innerHTML = `<div class="banner info">${ic('shield')}<div>Keys are stored encrypted and used by the server right away — no redeploy. A key saved here replaces the one in .env. Only owners can see this page; keys are never shown in full.</div></div>
-      ${Object.entries(groups).map(([g, list]) => `<div class="card"><header><h2>${esc(g)}</h2></header>
-        ${list.map((k) => `<form class="setting keyrow" data-k="${k.key}"><div class="t"><b>${esc(k.label)}</b><small><code>${k.key}</code> ${src(k)} ${k.preview ? `<span class="faint">${esc(k.preview)}</span>` : ''}${k.hint ? ` · ${esc(k.hint)}` : ''}</small></div>
-          <div class="row"><input class="input" type="password" name="value" autocomplete="off" placeholder="${k.source === 'missing' ? 'Paste key' : 'Paste a new key to replace'}" style="width:260px">
-          <button class="btn primary sm">Save</button>${k.source === 'console' ? '<button type="button" class="btn sm" data-clear>Remove</button>' : ''}</div></form>`).join('')}</div>`).join('')}
-      <div class="card"><header><h2>Check the keys</h2><div class="row"><button class="btn" id="kTest">${ic('pulse')} Test all services</button><button class="btn primary" id="kCall">${ic('phone')} Start a test video call</button></div></header>
-        <div id="kOut" class="muted small">Test checks OpenAI, Simli, D-ID and Razorpay without charging anything. The test call starts a real 90-second Simli tutor you can open and talk to.</div></div>`;
-    $$('.keyrow').forEach((f) => {
-      f.onsubmit = async (e) => {
-        e.preventDefault();
-        const value = f.value.value.trim();
-        if (!value) return toast('Paste the key first', true);
-        if (await run(e.submitter, () => api('/keys/' + f.dataset.k, { method: 'PUT', body: { value } }), 'Saved — live now')) VIEWS.keys();
-      };
-      const c = f.querySelector('[data-clear]');
-      if (c) c.onclick = async () => { if (await confirmBox('Remove this key?', 'The value from .env (if any) will be used again.', 'Remove', true)) { await run(c, () => api('/keys/' + f.dataset.k, { method: 'PUT', body: { value: '' } }), 'Removed'); VIEWS.keys(); } };
-    });
-    $('#kTest').onclick = async (e) => {
-      const r = await run(e.currentTarget, () => api('/keys/test', { body: {} }));
-      if (r) $('#kOut').innerHTML = Object.entries(r.results).map(([k, v]) => `<div class="row" style="padding:4px 0"><b style="width:90px">${esc(k)}</b>${pill(String(v).startsWith('ok') ? 'ok' : v === 'not_configured' ? 'not_configured' : 'failed').replace(/>[^<]*</, '>' + esc(v) + '<')}</div>`).join('');
+    const d = await api('/env');
+    const required = d.groups.reduce((n, g) => n + g.missing, 0);
+    $('#pa').innerHTML = `<button class="btn" id="eCheck">${ic('pulse')} Check all services</button>`;
+    $('#page').innerHTML = `
+      <div class="card"><header><h2>Service status</h2><span class="muted small" id="eWhen">${envServices ? 'just checked' : 'checking…'}</span></header>
+        <div class="svcgrid" id="eSvc">${Object.keys(svcLabel).map((k) => `<div class="svc"><b>${svcLabel[k]}</b><span data-svc="${k}">${envServices ? svcPill(envServices[k]) : '<span class="spinner sm"></span>'}</span></div>`).join('')}
+          ${d.server.filter((x) => x.key === 'MONGODB_URI' || x.key === 'REDIS_URL').map((x) => `<div class="svc"><b>${esc(x.label)}</b><span>${svcPill(x.status === 'connected' || x.status === 'ready' ? 'ok' : x.status === 'memory' ? 'ok (memory)' : x.status)}</span></div>`).join('')}</div>
+        ${required ? `<div class="banner bad" style="margin-top:12px">${ic('shield')}<div><b>${required} required key${required > 1 ? 's' : ''} missing</b> — fill the fields marked <span class="pill bad">required</span>.</div></div>` : '<div class="banner ok" style="margin-top:12px">All required keys are set.</div>'}
+      </div>
+      <div class="banner info">${ic('shield')}<div>Saved values are <b>encrypted</b> and used by the server <b>immediately</b> — no redeploy. A value saved here replaces the one in the server .env; <b>Reset</b> goes back to it. Secret keys are never shown again after saving.</div></div>
+      <div class="row" style="margin-bottom:14px"><div class="grow" style="position:relative"><input class="input" id="eq" placeholder="Search keys, e.g. SIMLI, razorpay, OTP" style="padding-left:36px"><span style="position:absolute;left:11px;top:10px;width:16px;color:#9a9db5">${ic('search')}</span></div></div>
+      ${d.groups.map((g) => `<div class="card envgroup" data-g="${g.id}"><header><div class="grow"><h2>${ic(g.icon || 'gear')} ${esc(g.title)}</h2><span class="muted small">${esc(g.note || '')}</span></div>${g.service ? `<span data-svc="${g.service}">${envServices ? svcPill(envServices[g.service]) : ''}</span>` : ''}</header>
+        <div class="envrows">${g.keys.map((k) => `<div class="envrow" data-k="${k.key}" data-s="${esc((k.key + ' ' + k.label + ' ' + g.title).toLowerCase())}">
+          <div class="el"><b>${esc(k.label)}</b>${k.danger ? ' <span class="pill warn">careful</span>' : ''}<div><code>${k.key}</code> ${srcPill(k)}</div>${k.hint ? `<small class="faint">${esc(k.hint)}</small>` : ''}</div>
+          <div class="ei">${envInput(k)}</div>
+          <div class="ea">${k.source === 'console' ? `<button type="button" class="btn sm" data-reset="${k.key}" title="Go back to the .env / default value">Reset</button>` : ''}</div></div>`).join('')}</div>
+        <div class="row envfoot"><span class="muted small grow" data-msg></span>${g.id === 'simli' ? `<button type="button" class="btn" data-testcall>${ic('phone')} Test video call</button>` : ''}<button type="button" class="btn primary" data-save="${g.id}">Save ${esc(g.title.split(' — ')[0])}</button></div>
+      </div>`).join('')}
+      <div class="card"><header><h2>${ic('shield')} Server (read-only)</h2><span class="muted small">Change these only in the server .env — they need a restart</span></header>
+        <div class="tablewrap"><table><tbody>${d.server.map((x) => `<tr><td><b>${esc(x.label)}</b><div><code>${x.key}</code></div></td><td>${svcPill(['connected', 'ready', 'set'].includes(x.status) ? 'ok' : x.status === 'memory' ? 'ok (memory)' : x.status === 'missing' ? 'not_configured' : x.status)}</td></tr>`).join('')}</tbody></table></div></div>`;
+
+    const loadStatus = async () => {
+      try {
+        const r = await api('/env/status');
+        envServices = r.services;
+        $$('[data-svc]').forEach((el) => (el.innerHTML = svcPill(envServices[el.dataset.svc])));
+        if ($('#eWhen')) $('#eWhen').textContent = 'checked ' + new Date().toLocaleTimeString();
+      } catch (e) { toast(e.message, true); }
     };
-    $('#kCall').onclick = async (e) => {
-      const r = await run(e.currentTarget, () => api('/keys/test-call', { body: { tutorId: 'ivora' } }), 'Tutor is ready');
-      if (r) $('#kOut').innerHTML = `Simli tutor started (${esc(r.host)}). <a class="btn sm primary" target="_blank" rel="noopener" href="${esc(r.roomUrl)}">Open & talk</a> — allow the microphone. It ends by itself after 90 seconds.`;
+    loadStatus();
+    $('#eCheck').onclick = (e) => run(e.currentTarget, loadStatus, 'Checked');
+    $('#eq').oninput = (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      $$('.envrow').forEach((r) => (r.style.display = !q || r.dataset.s.includes(q) ? '' : 'none'));
+      $$('.envgroup').forEach((g) => (g.style.display = $$('.envrow', g).some((r) => r.style.display !== 'none') ? '' : 'none'));
     };
+    $$('[data-eye]').forEach((b) => (b.onclick = () => { const i = b.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password'; }));
+    const changedIn = (g) => {
+      const values = {};
+      $$('[data-env]', g).forEach((el) => {
+        const v = el.value.trim();
+        if (el.hasAttribute('data-secret')) { if (v) values[el.dataset.env] = v; }
+        else if (v !== (el.dataset.orig || '')) values[el.dataset.env] = v;
+      });
+      return values;
+    };
+    $$('[data-env]').forEach((el) => (el.oninput = el.onchange = () => {
+      const g = el.closest('.envgroup');
+      const n = Object.keys(changedIn(g)).length;
+      g.querySelector('[data-msg]').textContent = n ? `${n} unsaved change${n > 1 ? 's' : ''}` : '';
+      el.closest('.envrow').classList.toggle('dirty', el.hasAttribute('data-secret') ? !!el.value.trim() : el.value.trim() !== (el.dataset.orig || ''));
+    }));
+    $$('[data-save]').forEach((b) => (b.onclick = async () => {
+      const g = b.closest('.envgroup');
+      const values = changedIn(g);
+      if (!Object.keys(values).length) return toast('Nothing changed');
+      const r = await run(b, () => api('/env', { method: 'PUT', body: { values, check: true } }), 'Saved — active now');
+      if (r) { envServices = r.services || envServices; await VIEWS.keys(); const ng = $(`.envgroup[data-g="${g.dataset.g}"]`); if (ng) { ng.scrollIntoView({ block: 'start' }); ng.classList.add('flash'); const svc = ng.querySelector('[data-svc]'); ng.querySelector('[data-msg]').innerHTML = svc ? `Saved. Service now: ${svc.innerHTML}` : 'Saved.'; } }
+    }));
+    $$('[data-reset]').forEach((b) => (b.onclick = async () => {
+      if (!(await confirmBox('Reset this value?', 'The value from the server .env (or the default) will be used again.', 'Reset'))) return;
+      const r = await run(b, () => api('/env', { method: 'PUT', body: { values: { [b.dataset.reset]: '' }, check: true } }), 'Reset');
+      if (r) { envServices = r.services || envServices; VIEWS.keys(); }
+    }));
+    $$('[data-testcall]').forEach((b) => (b.onclick = async () => {
+      const r = await run(b, () => api('/keys/test-call', { body: { tutorId: 'ivora' } }), 'Tutor is ready');
+      if (r) b.closest('.envgroup').querySelector('[data-msg]').innerHTML = `Tutor started. <a class="btn sm primary" target="_blank" rel="noopener" href="${esc(r.roomUrl)}">Open & talk</a> (allow the microphone · ends after 90 s)`;
+    }));
   };
 
   // ---------- Help desk ----------
