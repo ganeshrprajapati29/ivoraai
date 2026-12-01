@@ -47,6 +47,10 @@ fi
 echo "✔ desugaring enabled"
 
 # Firebase (push notifications): only when google-services.json is provided
+# (GitHub secret GOOGLE_SERVICES_JSON, or the file committed at app/firebase/google-services.json)
+if [ -z "${GOOGLE_SERVICES_JSON:-}" ] && [ -f firebase/google-services.json ]; then
+  GOOGLE_SERVICES_JSON="$(cat firebase/google-services.json)"
+fi
 if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
   printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
   SETTINGS=android/settings.gradle.kts

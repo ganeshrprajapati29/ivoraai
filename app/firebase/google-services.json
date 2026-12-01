@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "664634122763",
+    "project_id": "ivoraai-9d096",
+    "storage_bucket": "ivoraai-9d096.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:664634122763:android:be41be795a74759ba15d0e",
+        "android_client_info": {
+          "package_name": "com.ivoraai.ivora_ai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9A22oNA0Gt1mGjFisqskiMgJGCS-Qw5k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
