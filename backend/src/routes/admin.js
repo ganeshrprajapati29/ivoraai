@@ -35,14 +35,15 @@ async function ensureOwner() {
   if (!email || password.length < 8) return;
   const existing = await Admin.findOne({ email });
   if (existing) {
-    // ADMIN_RESET_PASSWORD=true lets the owner recover access by redeploying with a new password
-    if (String(process.env.ADMIN_RESET_PASSWORD).toLowerCase() === 'true') {
+    // The .env password wins until the owner changes it in the console (or always with ADMIN_RESET_PASSWORD=true)
+    const force = String(process.env.ADMIN_RESET_PASSWORD).toLowerCase() === 'true';
+    if (force || (!existing.passwordChangedAt && !existing.checkPassword(password))) {
       existing.setPassword(password);
       existing.role = 'owner';
       existing.active = true;
       existing.tokenVersion += 1;
       await existing.save();
-      console.log('[admin] owner password reset from .env');
+      console.log('[admin] owner password set from .env');
     }
     return;
   }
@@ -105,6 +106,7 @@ router.post(
     if (!req.admin.checkPassword(current || '')) throw fail(400, 'Current password is wrong');
     if (String(nw || '').length < 8) throw fail(400, 'New password must be at least 8 characters');
     req.admin.setPassword(nw);
+    req.admin.passwordChangedAt = new Date();
     req.admin.tokenVersion += 1;
     await req.admin.save();
     await audit(req, req.admin, 'password.change', req.admin.email);

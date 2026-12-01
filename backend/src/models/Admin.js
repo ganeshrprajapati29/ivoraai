@@ -13,6 +13,7 @@ const adminSchema = new mongoose.Schema(
     active: { type: Boolean, default: true },
     lastLoginAt: Date,
     tokenVersion: { type: Number, default: 0 },
+    passwordChangedAt: Date, // set when the password is changed in the console; .env no longer overrides it
   },
   { timestamps: true }
 );
