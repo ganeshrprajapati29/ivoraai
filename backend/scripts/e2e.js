@@ -51,6 +51,7 @@ const assert = (c, m) => {
   await mongoose.connection.db.dropDatabase();
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes().catch(() => {})));
   await require('../src/services/content').seedIfEmpty();
+  await require('../src/routes/admin').ensureOwner();
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   ai = await require('../src/services/providers').deepCheck();

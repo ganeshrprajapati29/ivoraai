@@ -843,3 +843,4 @@ router.use((err, req, res, next) => {
 
 module.exports = router;
 module.exports.sendBroadcast = sendBroadcast;
+module.exports.ensureOwner = ensureOwner;
