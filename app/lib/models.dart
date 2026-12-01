@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 int _i(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 List<String> _sl(dynamic v) => v is List ? v.map((e) => '$e').toList() : <String>[];
 
@@ -63,13 +65,16 @@ class Usage {
 }
 
 class Scenario {
-  final String id, title, subtitle, emoji, level;
+  final String id, title, subtitle, emoji, level, image;
+  final bool premium;
   Scenario.fromJson(Map<String, dynamic> j)
       : id = j['id'],
         title = j['title'],
         subtitle = j['subtitle'] ?? '',
         emoji = j['emoji'] ?? '💬',
-        level = j['level'] ?? 'all';
+        level = j['level'] ?? 'all',
+        image = '${j['image'] ?? ''}',
+        premium = j['premium'] == true;
 }
 
 class Correction {
@@ -478,4 +483,125 @@ class ReferralInfo {
         rewarded = _i(j['rewarded']),
         earned = _i(j['earned']),
         canApply = j['canApply'] == true;
+}
+
+
+// ---------- Admin-managed content ----------
+class HomeBanner {
+  final String id, title, subtitle, image, cta, link;
+  final Color color;
+  HomeBanner.fromJson(Map<String, dynamic> j)
+      : id = '${j['id'] ?? ''}',
+        title = j['title'] ?? '',
+        subtitle = j['subtitle'] ?? '',
+        image = j['image'] ?? '',
+        cta = j['cta'] ?? 'Open',
+        link = j['link'] ?? '',
+        color = _color(j['color']);
+}
+
+Color _color(dynamic v) {
+  final h = '${v ?? ''}'.replaceAll('#', '');
+  final n = int.tryParse(h.length == 6 ? 'FF$h' : h, radix: 16);
+  return n == null ? const Color(0xFF5B6BFF) : Color(n);
+}
+
+class WordOfDay {
+  final String word, meaning, hindi, example, pronunciation;
+  WordOfDay.fromJson(Map<String, dynamic> j)
+      : word = j['word'] ?? '',
+        meaning = j['meaning'] ?? '',
+        hindi = j['hindi'] ?? '',
+        example = j['example'] ?? '',
+        pronunciation = j['pronunciation'] ?? '';
+}
+
+class DailyChallenge {
+  final String title, prompt, sentence, hint;
+  final int xp;
+  final bool done;
+  final int? score;
+  DailyChallenge.fromJson(Map<String, dynamic> j)
+      : title = j['title'] ?? '',
+        prompt = j['prompt'] ?? '',
+        sentence = j['sentence'] ?? '',
+        hint = j['hint'] ?? '',
+        xp = _i(j['xp']),
+        done = j['done'] == true,
+        score = j['score'] == null ? null : _i(j['score']);
+}
+
+class HomeContent {
+  final List<HomeBanner> banners;
+  final WordOfDay? word;
+  final DailyChallenge? challenge;
+  HomeContent.fromJson(Map<String, dynamic> j)
+      : banners = ((j['banners'] as List?) ?? []).map((e) => HomeBanner.fromJson(e)).toList(),
+        word = j['wordOfDay'] == null ? null : WordOfDay.fromJson(j['wordOfDay']),
+        challenge = j['challenge'] == null ? null : DailyChallenge.fromJson(j['challenge']);
+}
+
+class BadgeItem {
+  final String key, title, description, icon;
+  final bool earned;
+  final double progress;
+  final int current, threshold, xpReward;
+  final DateTime? earnedAt;
+  BadgeItem.fromJson(Map<String, dynamic> j)
+      : key = j['key'] ?? '',
+        title = j['title'] ?? '',
+        description = j['description'] ?? '',
+        icon = j['icon'] ?? 'trophy',
+        earned = j['earned'] == true,
+        progress = ((j['progress'] as num?) ?? 0).toDouble(),
+        current = _i(j['current']),
+        threshold = _i(j['threshold']),
+        xpReward = _i(j['xpReward']),
+        earnedAt = j['earnedAt'] == null ? null : DateTime.tryParse('${j['earnedAt']}');
+}
+
+class FaqGroup {
+  final String title;
+  final List<(String, String)> items;
+  FaqGroup.fromJson(Map<String, dynamic> j)
+      : title = j['title'] ?? '',
+        items = ((j['items'] as List?) ?? []).map((e) => ('${e['q']}', '${e['a']}')).toList();
+}
+
+class TicketMsg {
+  final String from, by, text;
+  final DateTime at;
+  TicketMsg.fromJson(Map<String, dynamic> j)
+      : from = j['from'] ?? 'user',
+        by = j['by'] ?? '',
+        text = j['text'] ?? '',
+        at = DateTime.tryParse('${j['at']}')?.toLocal() ?? DateTime.now();
+}
+
+class Ticket {
+  final String id, subject, category, status, last;
+  final bool unread;
+  final DateTime updatedAt;
+  final List<TicketMsg> messages;
+  Ticket.fromJson(Map<String, dynamic> j)
+      : id = '${j['id']}',
+        subject = j['subject'] ?? '',
+        category = j['category'] ?? '',
+        status = j['status'] ?? 'open',
+        last = j['last'] ?? '',
+        unread = j['unread'] == true,
+        updatedAt = DateTime.tryParse('${j['updatedAt']}')?.toLocal() ?? DateTime.now(),
+        messages = ((j['messages'] as List?) ?? []).map((e) => TicketMsg.fromJson(e)).toList();
+}
+
+class NewBadge {
+  final String key, title, description, icon;
+  final int xpReward;
+  NewBadge.fromJson(Map<String, dynamic> j)
+      : key = j['key'] ?? '',
+        title = j['title'] ?? '',
+        description = j['description'] ?? '',
+        icon = j['icon'] ?? 'trophy',
+        xpReward = _i(j['xpReward']);
+  static List<NewBadge> list(dynamic v) => ((v as List?) ?? []).map((e) => NewBadge.fromJson(Map<String, dynamic>.from(e))).toList();
 }

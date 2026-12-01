@@ -25,6 +25,47 @@ class _PaywallScreenState extends State<PaywallScreen> {
   bool _testMode = false;
   bool _busy = false;
   String? _error;
+  // Coupon (Admin → Money → Coupons)
+  final _couponCtl = TextEditingController();
+  String? _coupon; // applied code
+  int? _couponPrice; // ₹ after discount for the applied plan
+  String? _couponPlan;
+  String? _couponMsg;
+  bool _couponOpen = false;
+  bool _checking = false;
+
+  @override
+  void dispose() {
+    _couponCtl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _applyCoupon() async {
+    final code = _couponCtl.text.trim();
+    if (code.isEmpty) return;
+    setState(() => _checking = true);
+    try {
+      final r = await context.read<AppState>().api.post('/api/billing/coupon', {'code': code, 'planId': _planId});
+      setState(() {
+        _coupon = '${r['code']}';
+        _couponPrice = (r['finalPrice'] as num).toInt();
+        _couponPlan = _planId;
+        _couponMsg = 'Code ${r['code']} applied — you save ₹${r['discount']}';
+      });
+    } catch (e) {
+      setState(() {
+        _coupon = null;
+        _couponPrice = null;
+        _couponMsg = '$e';
+      });
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  /// Price to pay for [p], after a coupon applied to that plan.
+  int _priceFor(Plan p) => (_coupon != null && _couponPlan == p.id && _couponPrice != null) ? _couponPrice! : p.price;
+  String? get _activeCoupon => _coupon != null && _couponPlan == _planId ? _coupon : null;
 
   @override
   void initState() {
@@ -55,10 +96,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
     setState(() => _busy = true);
     try {
       if (fromWallet) {
-        final r = await s.api.post('/api/billing/plan-from-wallet', {'planId': _planId});
+        final r = await s.api.post('/api/billing/plan-from-wallet', {'planId': _planId, if (_activeCoupon != null) 'coupon': _activeCoupon});
         s.applyUserJson(r['user']);
       } else {
-        final r = await Payments.instance.checkout(s.api, purpose: 'plan', planId: _planId);
+        final r = await Payments.instance.checkout(s.api, purpose: 'plan', planId: _planId, coupon: _activeCoupon);
         s.applyUserJson(r['user']);
       }
       await s.refreshMe();
@@ -85,7 +126,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final plan = _plan;
-    final walletEnough = plan != null && _wallet >= plan.price * 100;
+    final price = plan == null ? 0 : _priceFor(plan);
+    final walletEnough = plan != null && _wallet >= price * 100;
+    final couponsOn = context.watch<AppState>().feature('coupons');
     const perks = [
       'Up to 60 minutes of video calls with your tutor every day',
       'All 4 AI tutors and every role-play',
@@ -159,20 +202,71 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           Text(p.note, style: t.bodySmall),
                         ]),
                       ),
-                      Text('₹${p.price}', style: t.titleLarge),
+                      if (_priceFor(p) != p.price)
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text('₹${p.price}', style: t.bodySmall?.copyWith(decoration: TextDecoration.lineThrough)),
+                          Text('₹${_priceFor(p)}', style: t.titleLarge?.copyWith(color: IvoraColors.green)),
+                        ])
+                      else
+                        Text('₹${p.price}', style: t.titleLarge),
                     ]),
                   ),
                 );
               }),
+            if (couponsOn && _plans.isNotEmpty) ...[
+              if (!_couponOpen && _coupon == null)
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => _couponOpen = true),
+                    icon: const Icon(Icons.local_offer_outlined, size: 18),
+                    label: const Text('Have a coupon code?'),
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _couponCtl,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: InputDecoration(
+                          hintText: 'Coupon code',
+                          isDense: true,
+                          filled: true,
+                          fillColor: IvoraColors.mist,
+                          prefixIcon: const Icon(Icons.local_offer_outlined, size: 20),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: IvoraColors.ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      onPressed: _checking ? null : _applyCoupon,
+                      child: _checking
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Text('Apply'),
+                    ),
+                  ]),
+                ),
+              if (_couponMsg != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(_couponMsg!,
+                      textAlign: TextAlign.center,
+                      style: t.bodySmall?.copyWith(color: _activeCoupon != null ? IvoraColors.green : IvoraColors.red)),
+                ),
+            ],
             const SizedBox(height: 8),
             PrimaryButton(
-              label: _enabled ? 'Pay with Razorpay' : 'Payments not set up yet',
+              label: _enabled ? 'Pay ₹$price with Razorpay' : 'Payments not set up yet',
               loading: _busy,
               onPressed: _enabled && plan != null ? () => _pay(fromWallet: false) : null,
             ),
             const SizedBox(height: 10),
             SecondaryButton(
-              label: walletEnough ? 'Pay ₹${plan!.price} from wallet (${rupees(_wallet)})' : 'Wallet balance: ${rupees(_wallet)}',
+              label: walletEnough ? 'Pay ₹$price from wallet (${rupees(_wallet)})' : 'Wallet balance: ${rupees(_wallet)}',
               onPressed: walletEnough && !_busy ? () => _pay(fromWallet: true) : null,
             ),
             if (_testMode)

@@ -17,7 +17,8 @@ class Media {
   static String full(String id) => 'assets/tutors/${tid(id)}_full.webp';
   static String tutorVideo(String id) => 'assets/video/tutor_${tid(id)}.mp4';
   static String tutorPoster(String id) => 'assets/video/tutor_${tid(id)}_poster.jpg';
-  static String icon(String name) => 'assets/icons3d/$name.webp';
+  static const _iconAlias = {'mic': 'pronunciation', 'star': 'premium', 'award': 'certificate', 'book': 'lessons', 'words': 'vocabulary', 'calls': 'roleplay', 'invites': 'premium', 'challenges': 'target'};
+  static String icon(String name) => 'assets/icons3d/${_iconAlias[name] ?? name}.webp';
   static String illus(String name) => 'assets/illus/$name.webp';
   static String photo(String name) => 'assets/photos/$name.webp';
 

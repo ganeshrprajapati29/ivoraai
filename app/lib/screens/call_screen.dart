@@ -44,6 +44,12 @@ Future<void> _start(BuildContext context,
     return;
   }
   final s = context.read<AppState>();
+  final locked = s.scenarios.where((x) => x.id == scenarioId && x.premium).isNotEmpty && !(s.user?.isPremium ?? false);
+  if (locked) {
+    showSnack(context, 'This role-play is for Premium members.');
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const PaywallScreen()));
+    return;
+  }
   if (!free && s.usage.remainingSeconds < 20) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => const PaywallScreen(limitReached: true)));
     return;

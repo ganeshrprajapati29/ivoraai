@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
 import 'call_screen.dart';
 import 'certificates_screen.dart';
+import '../widgets/home_content.dart';
 import 'vocab_screen.dart';
 
 /// A guided lesson. Ivora walks the learner through: intro → phrases → grammar → quiz → result.
@@ -131,6 +132,8 @@ class _LessonScreenState extends State<LessonScreen> {
         _step = _Step.result;
       });
       final passed = r['passed'] == true;
+      final badges = NewBadge.list(r['newBadges']);
+      if (badges.isNotEmpty) Future.delayed(const Duration(milliseconds: 1500), () { if (mounted) showNewBadges(context, badges); });
       _voice.say(passed
           ? (r['certificate'] != null
               ? 'Amazing! You finished the whole unit and earned a certificate. I\'m so proud of you!'

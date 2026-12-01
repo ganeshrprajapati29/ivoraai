@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets/media.dart';
 import '../widgets/common.dart';
 import 'paywall_screen.dart';
+import 'content_screens.dart';
 import 'certificates_screen.dart';
 import 'placement_screen.dart';
 import 'wallet_screen.dart';
@@ -216,6 +217,9 @@ class ProfileScreen extends StatelessWidget {
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen()))),
         _row(context, 'Certificates', '${u.certificates}',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CertificatesScreen()))),
+        if (s.feature('badges'))
+          _row(context, 'Badges', '',
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BadgesScreen()))),
         _row(context, 'Retake level test', '',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlacementScreen()))),
         const SizedBox(height: 22),
@@ -254,13 +258,26 @@ class ProfileScreen extends StatelessWidget {
         if (u.notify)
           _row(context, 'Reminder time', TimeOfDay(hour: u.reminderHour, minute: u.reminderMinute).format(context),
               () => _pickReminder(context)),
+        const SizedBox(height: 22),
+        Text('Help & legal', style: t.titleMedium?.copyWith(color: IvoraColors.slate)),
+        _row(context, 'Help & support', '',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()))),
+        _row(context, 'About Ivora AI', '',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContentPageScreen(slug: 'about', title: 'About Ivora AI')))),
+        _row(context, 'Privacy policy', '',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContentPageScreen(slug: 'privacy', title: 'Privacy policy')))),
+        _row(context, 'Terms of use', '',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContentPageScreen(slug: 'terms', title: 'Terms of use')))),
+        _row(context, 'Refund policy', '',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContentPageScreen(slug: 'refund', title: 'Refund policy')))),
+        const SizedBox(height: 22),
         _row(context, 'Log out', '', () => s.logout()),
         _row(context, 'Delete account', '', () => _deleteAccount(context), danger: true),
         const SizedBox(height: 30),
         const Center(child: IvoraWordmark(width: 110)),
         const SizedBox(height: 8),
         Center(
-          child: Text('Version 1.0${AppConfig.demo ? ' (demo)' : ''}  ·  Ivora is an AI tutor', style: t.bodySmall),
+          child: Text('Version ${AppConfig.appVersion}${AppConfig.demo ? ' (demo)' : ''}  ·  Ivora is an AI tutor', style: t.bodySmall),
         ),
       ]),
     );
@@ -295,6 +312,12 @@ class ProfileScreen extends StatelessWidget {
     'Wallet': 'xp',
     'Plan': 'premium',
     'Reminder time': 'minutes',
+    'Badges': 'trophy',
+    'Help & support': 'grammar',
+    'About Ivora AI': 'level',
+    'Privacy policy': 'certificate',
+    'Terms of use': 'lessons',
+    'Refund policy': 'xp',
   };
 
   Widget _row(BuildContext context, String title, String value, VoidCallback? onTap, {bool danger = false}) {

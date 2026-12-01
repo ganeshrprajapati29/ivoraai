@@ -9,6 +9,7 @@ import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
 import '../widgets/media.dart';
 import '../widgets/progress_widgets.dart';
+import '../widgets/home_content.dart';
 import 'call_screen.dart';
 import 'lesson_screen.dart';
 import 'notifications_screen.dart';
@@ -107,6 +108,10 @@ class HomeScreenState extends State<HomeScreen> {
             Text('${_greeting()}${u.firstName.isEmpty ? '' : ', ${u.firstName}'}', style: t.headlineMedium),
             Text(DateFormat('EEEE, d MMMM').format(DateTime.now()), style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
             const SizedBox(height: 16),
+            if (s.feature('banners') && (s.content?.banners.isNotEmpty ?? false)) ...[
+              BannerCarousel(banners: s.content!.banners),
+              const SizedBox(height: 16),
+            ],
 
             // Tutor hero
             _TutorHero(
@@ -156,6 +161,14 @@ class HomeScreenState extends State<HomeScreen> {
               ),
             const SizedBox(height: 10),
             if (s.feature('voiceChat')) _VoiceCard(onTap: () => _then(Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceChatScreen())))),
+            if (s.feature('dailyChallenge') && s.content?.challenge != null) ...[
+              const SizedBox(height: 10),
+              ChallengeCard(c: s.content!.challenge!, onDone: () => s.refreshContent()),
+            ],
+            if (s.feature('wordOfDay') && s.content?.word != null) ...[
+              const SizedBox(height: 10),
+              WordOfDayCard(w: s.content!.word!),
+            ],
             const SizedBox(height: 24),
 
             // Today's plan
@@ -218,7 +231,7 @@ class HomeScreenState extends State<HomeScreen> {
               ),
 
             // Role-plays
-            if (roleplays.isNotEmpty) ...[
+            if (roleplays.isNotEmpty && s.feature('roleplay')) ...[
               const SizedBox(height: 26),
               Row(children: [
                 Text('Real-life role-plays', style: t.titleLarge),
@@ -232,7 +245,11 @@ class HomeScreenState extends State<HomeScreen> {
                   scrollDirection: Axis.horizontal,
                   itemCount: roleplays.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (_, i) => _RoleplayCard(sc: roleplays[i], forYou: roleplays[i].level == u.level, onTap: () => _then(startCall(context, roleplays[i]))),
+                  itemBuilder: (_, i) => _RoleplayCard(
+                      sc: roleplays[i],
+                      forYou: roleplays[i].level == u.level,
+                      locked: roleplays[i].premium && !u.isPremium,
+                      onTap: () => _then(startCall(context, roleplays[i]))),
                 ),
               ),
             ],
@@ -422,9 +439,9 @@ class _TaskRow extends StatelessWidget {
 
 class _RoleplayCard extends StatelessWidget {
   final Scenario sc;
-  final bool forYou;
+  final bool forYou, locked;
   final VoidCallback onTap;
-  const _RoleplayCard({required this.sc, required this.forYou, required this.onTap});
+  const _RoleplayCard({required this.sc, required this.forYou, required this.onTap, this.locked = false});
   @override
   Widget build(BuildContext context) => SizedBox(
         width: 156,
@@ -438,8 +455,21 @@ class _RoleplayCard extends StatelessWidget {
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: IvoraColors.line)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Stack(children: [
-                  Image.asset(Media.scenario(sc.id), height: 112, width: double.infinity, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(height: 112, color: IvoraColors.mist, alignment: Alignment.center, child: Text(sc.emoji, style: const TextStyle(fontSize: 34)))),
+                  if (sc.image.isNotEmpty)
+                    contentImage(sc.image, height: 112, width: 156)
+                  else
+                    Image.asset(Media.scenario(sc.id), height: 112, width: double.infinity, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(height: 112, color: IvoraColors.mist, alignment: Alignment.center, child: Text(sc.emoji, style: const TextStyle(fontSize: 34)))),
+                  if (locked)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                        child: const Icon3D('premium', size: 18),
+                      ),
+                    ),
                   if (forYou)
                     Positioned(
                       top: 8,

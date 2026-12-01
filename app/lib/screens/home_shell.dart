@@ -13,6 +13,12 @@ import 'invite_screen.dart';
 import 'voice_chat_screen.dart';
 import 'vocab_screen.dart';
 import 'leaderboard_screen.dart';
+import 'content_screens.dart';
+import 'paywall_screen.dart';
+import 'plan_screen.dart';
+import 'tutors_screen.dart';
+import 'lesson_screen.dart';
+import 'call_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -47,8 +53,35 @@ class _HomeShellState extends State<HomeShell> {
         nav.push(MaterialPageRoute(builder: (_) => const VocabScreen()));
       case 'leaderboard':
         nav.push(MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
+      case 'badges':
+        nav.push(MaterialPageRoute(builder: (_) => const BadgesScreen()));
+      case 'help':
+        nav.push(MaterialPageRoute(builder: (_) => const HelpCenterScreen()));
+      case 'premium':
+        nav.push(MaterialPageRoute(builder: (_) => const PaywallScreen()));
+      case 'plan':
+        nav.push(MaterialPageRoute(builder: (_) => const PlanScreen()));
+      case 'tutors':
+        nav.push(MaterialPageRoute(builder: (_) => const TutorsScreen()));
       default:
-        break;
+        final i = link.indexOf(':');
+        if (i < 0) break;
+        final kind = link.substring(0, i);
+        final arg = link.substring(i + 1);
+        switch (kind) {
+          case 'scenario':
+            startScenarioCall(context, arg);
+          case 'lesson':
+            nav.push(MaterialPageRoute(builder: (_) => LessonScreen(lessonId: arg)));
+          case 'page':
+            nav.push(MaterialPageRoute(builder: (_) => ContentPageScreen(slug: arg)));
+          case 'ticket':
+            nav.push(MaterialPageRoute(builder: (_) => TicketScreen(id: arg)));
+          case 'url':
+            if (arg.startsWith('https://')) nav.push(MaterialPageRoute(builder: (_) => WebPageScreen(url: arg)));
+          case 'voice':
+            startVoiceChat(context, arg);
+        }
     }
   }
 

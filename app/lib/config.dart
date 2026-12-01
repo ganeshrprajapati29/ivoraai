@@ -8,6 +8,9 @@ class AppConfig {
   static const bool demo = bool.fromEnvironment('DEMO', defaultValue: false);
 
   static const String appName = 'Ivora AI';
+
+  /// Keep in step with pubspec.yaml `version:`. Admin → App settings → "Minimum app version" asks older apps to update.
+  static const String appVersion = '1.1.0';
   static const String privacyUrl = String.fromEnvironment('PRIVACY_URL', defaultValue: 'https://example.com/privacy');
   static const String termsUrl = String.fromEnvironment('TERMS_URL', defaultValue: 'https://example.com/terms');
 }

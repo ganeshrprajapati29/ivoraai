@@ -126,12 +126,37 @@ class AppState extends ChangeNotifier {
   /// Home data (today's plan, confidence, week). Cached so tabs open instantly.
   HomeData? home;
   Future<void> refreshHome() async {
+    await Future.wait([
+      () async {
+        try {
+          final r = await api.get('/api/home');
+          home = HomeData.fromJson(r);
+          _apply(r);
+        } catch (_) {}
+      }(),
+      refreshContent(),
+    ]);
+  }
+
+  /// Banners, word of the day and daily challenge (all managed in the admin console).
+  HomeContent? content;
+  Future<void> refreshContent() async {
     try {
-      final r = await api.get('/api/home');
-      home = HomeData.fromJson(r);
-      _apply(r);
+      content = HomeContent.fromJson(await api.get('/api/content/home'));
+      notifyListeners();
     } catch (_) {}
   }
+
+  /// Onboarding choices from the admin console (falls back to built-in lists).
+  List<(String, String)> options(String group, List<(String, String)> fallback) {
+    final l = ((appConfig['options'] as Map?)?[group] as List?) ?? const [];
+    if (l.isEmpty) return fallback;
+    return l.map((e) => ('${e['value']}', '${e['emoji'] ?? ''}')).toList();
+  }
+
+  String get supportEmail => '${(appConfig['app'] as Map?)?['supportEmail'] ?? 'support@ivoraai.io'}';
+  String get supportPhone => '${(appConfig['app'] as Map?)?['supportPhone'] ?? ''}';
+  String get minAppVersion => '${(appConfig['app'] as Map?)?['minAppVersion'] ?? '1.0.0'}';
 
   Future<void> updateProfile(Map<String, dynamic> data) async {
     final r = await api.patch('/api/me', data);

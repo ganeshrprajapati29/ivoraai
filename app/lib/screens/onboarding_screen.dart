@@ -26,7 +26,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final Set<String> _interests = {};
   int _minutes = 10;
 
-  static const _languages = [
+  static const _defLanguages = [
     'Hindi', 'Marathi', 'Bengali', 'Tamil', 'Telugu', 'Gujarati', 'Punjabi', 'Kannada', 'Malayalam', 'Urdu', 'Odia', 'Nepali', 'Arabic',
   ];
   static const _levels = [
@@ -35,13 +35,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ('intermediate', 'Intermediate', 'I can talk, but I hesitate and make mistakes'),
     ('advanced', 'Advanced', 'I speak well and want to sound natural'),
   ];
-  static const _goals = [
+  static const _defGoals = [
     ('Daily conversation', '💬'), ('Job interview', '💼'), ('Office and career', '🏢'),
     ('Study abroad or IELTS', '🎓'), ('Travel', '✈️'), ('Confidence and fluency', '🔥'),
   ];
-  static const _interestOptions = [
+  static const _defInterests = [
     'Cricket', 'Movies', 'Music', 'Tech', 'Business', 'Food', 'Travel', 'Fitness', 'Fashion', 'Gaming', 'News', 'Family',
   ];
+  // Lists come from the admin console (Onboarding choices); built-in lists are the fallback.
+  List<String> get _languages =>
+      context.read<AppState>().options('language', _defLanguages.map((e) => (e, '')).toList()).map((e) => e.$1).toList();
+  List<(String, String)> get _goals => context.read<AppState>().options('goal', _defGoals);
+  List<String> get _interestOptions =>
+      context.read<AppState>().options('interest', _defInterests.map((e) => (e, '')).toList()).map((e) => e.$1).toList();
   static const _total = 7;
 
   bool get _canNext => switch (_step) {
@@ -191,7 +197,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     Column(
                         children: _goals
                             .map((g) => ChoiceTile(
-                                emoji: g.$2, label: g.$1, selected: _goal == g.$1, onTap: () => setState(() => _goal = g.$1)))
+                                emoji: g.$2.isEmpty ? null : g.$2, label: g.$1, selected: _goal == g.$1, onTap: () => setState(() => _goal = g.$1)))
                             .toList()),
                     art: 'goal'),
                 _ask('What do you like talking about?', 'Pick a few. Our chats will feel more natural.',

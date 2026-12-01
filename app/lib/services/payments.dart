@@ -39,13 +39,14 @@ class Payments {
   }
 
   /// purpose: 'plan' (planId) or 'wallet' (amount in ₹). Returns the server's verify result.
-  Future<Map<String, dynamic>> checkout(Api api, {required String purpose, String? planId, int? amount}) async {
+  Future<Map<String, dynamic>> checkout(Api api, {required String purpose, String? planId, int? amount, String? coupon}) async {
     _api = api;
     _ensure();
     final o = await api.post('/api/billing/order', {
       'purpose': purpose,
       if (planId != null) 'planId': planId,
       if (amount != null) 'amount': amount,
+      if (coupon != null && coupon.isNotEmpty) 'coupon': coupon,
     });
     final c = Completer<Map<String, dynamic>>();
     _pending = c;

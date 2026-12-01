@@ -171,6 +171,45 @@ class DemoBackend {
     if (path == '/api/referral') {
       return {'code': 'IVDEMO42', 'friendBonus': 50, 'inviterBonus': 50, 'joined': 0, 'rewarded': 0, 'earned': 0, 'canApply': true, 'message': 'Join me on Ivora AI with code IVDEMO42'};
     }
+    // Admin-managed content (sample data in demo mode)
+    if (path == '/api/content/home') {
+      return {
+        'banners': [
+          {'id': '', 'title': 'Talk like a phone call 🎙️', 'subtitle': 'New voice chat for kids, homemakers & students', 'link': 'voice', 'color': '#2F6FE0', 'image': 'roleplay/daily', 'cta': 'Try now'},
+          {'id': '', 'title': 'Crack your next interview 💼', 'subtitle': 'Practise with Arjun, our interview coach', 'link': 'scenario:job_interview', 'color': '#141632', 'image': 'roleplay/interview', 'cta': 'Start'},
+        ],
+        'wordOfDay': {'word': 'Confident', 'meaning': 'Sure about yourself', 'hindi': 'आत्मविश्वासी', 'example': 'I feel confident when I practise every day.', 'pronunciation': 'KON-fi-dent'},
+        'challenge': {'title': 'Order food', 'prompt': 'You are at a restaurant', 'sentence': 'Could I have a cup of tea and a samosa, please?', 'hint': 'क्या मुझे एक कप चाय और एक समोसा मिल सकता है?', 'xp': 30, 'done': false},
+      };
+    }
+    if (path == '/api/content/challenge') return {'score': 90, 'passed': true, 'xpEarned': 30, 'words': [], 'user': _user, 'newBadges': []};
+    if (path == '/api/content/badges') {
+      const b = [
+        ['first_call', 'First words', 'Finish your first practice call', 'roleplay', 1, 1],
+        ['streak_3', 'On a roll', '3-day streak', 'streak', 1, 3],
+        ['streak_7', 'One whole week', '7-day streak', 'streak', 1, 7],
+        ['lesson_1', 'First lesson', 'Complete your first lesson', 'lessons', 0, 1],
+        ['words_25', 'Word collector', 'Save 25 words', 'vocabulary', 6, 25],
+        ['cert_1', 'Certified', 'Earn your first certificate', 'certificate', 0, 1],
+      ];
+      return {
+        'badges': b.map((x) => {'key': x[0], 'title': x[1], 'description': x[2], 'icon': x[3], 'current': x[4], 'threshold': x[5], 'progress': (x[4] as int) / (x[5] as int), 'earned': (x[4] as int) >= (x[5] as int), 'xpReward': 20}).toList(),
+      };
+    }
+    if (path == '/api/content/faq') {
+      return {
+        'groups': [
+          {'title': 'Getting started', 'items': [
+            {'q': 'How does Ivora teach English?', 'a': 'You talk with an AI tutor on a video or voice call. The tutor listens, corrects gently and teaches you better ways to say things.'},
+            {'q': 'Can I speak in Hindi?', 'a': 'Yes. If you get stuck, speak in Hindi — your tutor will tell you how to say it in English.'},
+          ]},
+        ],
+      };
+    }
+    if (path.startsWith('/api/content/pages/')) {
+      return {'slug': path.split('/').last, 'title': 'Ivora AI', 'body': '# Ivora AI\nThis page is written in the admin console.\n\n- Demo mode'};
+    }
+    if (path == '/api/support/tickets' && method == 'GET') return {'tickets': []};
     throw ApiException('Not available in demo', 404);
   }
 
