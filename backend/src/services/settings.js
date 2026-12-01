@@ -88,6 +88,24 @@ function defaults() {
     avatar: {
       // simli | did — which talking-face service video calls use (each tutor can override)
       provider: (env.AVATAR_PROVIDER || 'simli').toLowerCase(),
+      // How a live call is run:
+      //   simli_auto = Simli runs the whole tutor (listens, thinks, speaks in an Indian voice, moves the face). Needs only SIMLI_API_KEY.
+      //   realtime   = OpenAI Realtime is the brain + voice; Simli or D-ID only draws the face. Needs OpenAI credits.
+      engine: (env.CALL_ENGINE || (env.SIMLI_TRANSPORT === 'livekit' ? 'realtime' : 'simli_auto')).toLowerCase(),
+    },
+    // Simli Auto (engine = simli_auto). Faces and voices per tutor are under tutors.<id>.simliAutoFaceId / simliVoiceId.
+    simliAuto: {
+      ttsProvider: env.SIMLI_TTS_PROVIDER || 'Cartesia',
+      ttsModel: env.SIMLI_TTS_MODEL || 'sonic-turbo-2025-03-07',
+      model: env.SIMLI_MODEL || 'fasttalk', // lip-sync model
+      maxSessionLength: Number(env.SIMLI_MAX_SESSION_LENGTH || 1800),
+      maxIdleTime: Number(env.SIMLI_MAX_IDLE_TIME || 300),
+      language: env.SIMLI_STT_LANGUAGE || 'en',
+      createTranscript: String(env.SIMLI_CREATE_TRANSCRIPT || 'true') !== 'false',
+      // Brain: Simli's managed AI unless SIMLI_LLM_API_KEY is set (then this model at this OpenAI-compatible URL)
+      llmProvider: env.SIMLI_LLM_PROVIDER || 'OpenAI',
+      llmModel: env.SIMLI_LLM_MODEL || 'gpt-4.1',
+      llmBaseUrl: env.SIMLI_LLM_BASE_URL || 'https://api.openai.com/v1',
     },
     // Per-tutor overrides (name, tagline, style, voice, enabled, provider, simliFaceId, didAgentId, didVoice)
     tutors: {},

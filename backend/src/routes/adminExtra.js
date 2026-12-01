@@ -549,6 +549,45 @@ module.exports = function mount(router, { need, audit, fail }) {
     })
   );
 
+  // ---------- API keys (owner only; stored encrypted, applied instantly) ----------
+  const keys = require('../services/keys');
+  router.get('/keys', need('owner'), (req, rs) => rs.json({ keys: keys.keyStatus() }));
+  router.put(
+    '/keys/:key',
+    need('owner'),
+    asyncH(async (req, rs) => {
+      await keys.saveKey(req.params.key, req.body?.value, req.admin.email);
+      await audit(req, req.admin, 'keys.update', req.params.key, { cleared: !req.body?.value });
+      rs.json({ ok: true, keys: keys.keyStatus() });
+    })
+  );
+  router.post(
+    '/keys/test',
+    need('admin'),
+    asyncH(async (req, rs) => {
+      const r = await require('../services/providers').deepCheck();
+      rs.json({ results: r });
+    })
+  );
+  // Starts a real Simli Auto session for 60 s and returns the room link, so the owner can open it and talk to the tutor
+  router.post(
+    '/keys/test-call',
+    need('admin'),
+    asyncH(async (req, rs) => {
+      const { getTutor } = require('../services/tutors');
+      const t = getTutor(req.body?.tutorId || 'ivora');
+      const r = await require('../services/simliAuto').startAutoSession({
+        faceId: t.simliAutoFaceId,
+        voiceId: t.simliVoiceId,
+        systemPrompt: `You are ${t.name}, a friendly Indian English teacher. Speak clear Indian English. Keep replies short.`,
+        firstMessage: `Hello! I am ${t.name} from Ivora AI. Can you hear me clearly?`,
+        maxSessionLength: 90,
+      });
+      await audit(req, req.admin, 'keys.testCall', t.id);
+      rs.json({ ok: true, roomUrl: r.roomUrl, host: (() => { try { return new URL(r.roomUrl).host; } catch { return ''; } })() });
+    })
+  );
+
   // Sidebar counters
   router.get(
     '/counters',

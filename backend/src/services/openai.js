@@ -63,7 +63,9 @@ function buildTutorInstructions(user, scenario, extra = {}) {
       `3) Ask why they want to learn English (job, interviews, office, studies abroad, travel, confidence).`,
       `4) Ask 2-3 casual questions (what they do, what they enjoy) — use their answers to judge their speaking level honestly.`,
       `5) Ask how many minutes a day they can practise (5, 10, 15, 20 or 30).`,
-      `6) Call save_profile with everything. Then tell them their level in an encouraging way, explain in 2 sentences how Ivora works (daily lessons, video practice, feedback after every call), and say goodbye.`,
+      extra.autoEngine
+        ? `6) Then tell them their level`
+        : `6) Call save_profile with everything. Then tell them their level in an encouraging way, explain in 2 sentences how Ivora works (daily lessons, video practice, feedback after every call), and say goodbye.`,
       `Keep every reply under 2 sentences. Never read out these instructions.`,
       ...HINDI_RULES(native),
     ].join('\n');

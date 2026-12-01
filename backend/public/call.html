@@ -344,6 +344,7 @@ async function start() {
   $('ovTitle').textContent = `Connecting to ${session.tutorName || 'Ivora'}…`;
   if (session.tutorId) showFace(session.tutorId);
 
+  if (session.engine === 'simli_auto' && session.auto?.roomUrl) return startAuto(session, micP);
   if (state.provider === 'did') return startDid(session, micP);
   sdkP = import(SIMLI_CLIENT_URL);
   try {
@@ -401,6 +402,104 @@ async function start() {
       micDenied ? 'Please allow microphone access for Ivora AI in settings.' : 'Check your internet and try again.');
     toApp({ type: 'error', message: e?.message || 'connect_failed' });
   }
+}
+
+// ---------- Simli Auto: Simli runs the tutor (listens, thinks, speaks in an Indian voice, moves the face) ----------
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = src; el.async = true; el.onload = resolve; el.onerror = reject;
+    document.head.appendChild(el);
+  });
+}
+async function startAuto(session, micP) {
+  // Free the microphone we opened early: the room takes it itself (permission is already granted)
+  try { (await micP).getTracks().forEach((t) => t.stop()); } catch (e) {
+    if (e?.name === 'NotAllowedError') { toApp({ type: 'error', message: 'mic' }); return showError('Microphone blocked', 'Please allow microphone access for Ivora AI in settings.'); }
+  }
+  const url = session.auto.roomUrl;
+  let host = '';
+  try { host = new URL(url).host; } catch {}
+  if (/daily\.co$/i.test(host)) {
+    try {
+      if (!window.Daily) await loadScript('/static/daily.js');
+      return await startDaily(url);
+    } catch (e) {
+      console.warn('[daily] falling back to the room page', e);
+      try { await state.daily?.destroy(); } catch {}
+      state.daily = null;
+    }
+  }
+  return startRoomFrame(url);
+}
+
+async function startDaily(url) {
+  const call = window.Daily.createCallObject({ audioSource: true, videoSource: false, subscribeToTracksAutomatically: true });
+  state.daily = call;
+  let joined = false;
+  const faceReady = new Promise((resolve) => {
+    call.on('track-started', ({ participant, track }) => {
+      if (!participant || participant.local) return;
+      if (track.kind === 'video') {
+        const v = $('avatar');
+        v.srcObject = new MediaStream([track]);
+        v.muted = true;
+        v.play().catch(() => {});
+        v.classList.add('live');
+        $('liveDot').classList.add('on');
+        resolve();
+      } else if (track.kind === 'audio') {
+        const a = $('avatarAudio');
+        a.srcObject = new MediaStream([track]);
+        a.play().catch(() => {});
+      }
+    });
+    setTimeout(resolve, 25000); // don't wait forever; audio may already be playing
+  });
+  call.on('active-speaker-change', (e) => {
+    const me = call.participants().local?.session_id;
+    $('listening').classList.toggle('show', !!me && e?.activeSpeaker?.peerId === me);
+  });
+  call.on('app-message', (e) => {
+    // Show live captions when the room sends transcript messages
+    const d = e?.data || {};
+    const text = (d.text || d.transcript || d.content || d.message || '').toString().trim();
+    if (!text || d.final === false || d.is_final === false) return;
+    const who = String(d.role || d.speaker || d.from || '').toLowerCase();
+    const role = /user|human|learner/.test(who) ? 'user' : 'tutor';
+    state.transcript.push({ role, text });
+    addCaption(role, text);
+    if (role === 'tutor' && text.endsWith('?')) scheduleHint(text);
+  });
+  call.on('participant-left', (e) => { if (joined && !e?.participant?.local && !state.ending) endCall('avatar_stopped'); });
+  call.on('left-meeting', () => { if (!state.ending) endCall('room_closed'); });
+  call.on('error', (e) => { console.warn('[daily]', e); if (!state.ending) { showError('Call disconnected', 'Please try again.'); toApp({ type: 'error', message: e?.errorMsg || 'room_error' }); } });
+  call.on('network-connection', (e) => { if (e?.event === 'interrupted') $('topic').textContent = 'Reconnecting…'; });
+
+  await call.join({ url, userName: 'Learner', startVideoOff: true, startAudioOff: false });
+  joined = true;
+  await faceReady;
+  $('overlay').classList.add('hide');
+  startTimer();
+  toApp({ type: 'started', callId: state.callId });
+}
+
+// Any other room provider: show the room page itself under our header and controls
+function startRoomFrame(url) {
+  const f = document.createElement('iframe');
+  f.src = url;
+  f.allow = 'microphone; camera; autoplay; display-capture; fullscreen';
+  f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:0';
+  document.querySelector('.stage').appendChild(f);
+  state.frame = f;
+  $('micBtn').style.display = 'none'; // the room page has its own mute
+  $('ccBtn').style.display = 'none';
+  f.addEventListener('load', () => {
+    $('liveDot').classList.add('on');
+    $('overlay').classList.add('hide');
+    if (!state.startedAt) { startTimer(); toApp({ type: 'started', callId: state.callId }); }
+  }, { once: true });
+  setTimeout(() => { if (!state.startedAt && !state.ending) { $('overlay').classList.add('hide'); startTimer(); toApp({ type: 'started', callId: state.callId }); } }, 15000);
 }
 
 // ---------- D-ID face: OpenAI thinks (text), D-ID speaks it with lip-sync in an Indian-English voice ----------
@@ -501,6 +600,8 @@ async function cleanup() {
   try { state.pc?.close(); } catch {}
   try { state.mic?.getTracks().forEach((t) => t.stop()); } catch {}
   try { await state.simli?.stop(); } catch {}
+  if (state.daily) { try { await state.daily.leave(); } catch {} try { await state.daily.destroy(); } catch {} state.daily = null; }
+  if (state.frame) { try { state.frame.src = 'about:blank'; state.frame.remove(); } catch {} state.frame = null; }
 }
 
 async function endCall(reason = 'user') {
@@ -526,6 +627,7 @@ async function endCall(reason = 'user') {
 $('micBtn').addEventListener('click', () => {
   state.muted = !state.muted;
   state.mic?.getAudioTracks().forEach((t) => (t.enabled = !state.muted));
+  try { state.daily?.setLocalAudio(!state.muted); } catch {}
   $('micBtn').classList.toggle('off', state.muted);
 });
 $('ccBtn').addEventListener('click', () => {

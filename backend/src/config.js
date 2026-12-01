@@ -12,7 +12,7 @@ const config = {
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/ivora',
 
   openai: {
-    apiKey: process.env.OPENAI_API_KEY,
+    get apiKey() { return process.env.OPENAI_API_KEY; }, // may be set from the admin console (services/keys.js)
     realtimeModel: process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime',
     voice: process.env.OPENAI_REALTIME_VOICE || 'marin',
     transcribeModel: process.env.OPENAI_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe',
@@ -20,8 +20,8 @@ const config = {
   },
 
   simli: {
-    apiKey: process.env.SIMLI_API_KEY,
-    faceId: process.env.SIMLI_FACE_ID,
+    get apiKey() { return process.env.SIMLI_API_KEY; },
+    get faceId() { return process.env.SIMLI_FACE_ID || 'b9e5fba3-071a-4e35-896e-211c4d6eaa7b'; },
     apiUrl: (process.env.SIMLI_API_URL || 'https://api.simli.ai').replace(/\/$/, ''),
   },
 

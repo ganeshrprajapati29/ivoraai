@@ -284,6 +284,7 @@
     ] },
     { group: 'System', items: [
       { id: 'system', label: 'System health', icon: 'pulse', sub: 'API keys, providers and server status' },
+      { id: 'keys', label: 'API keys', icon: 'shield', role: 'owner', v: 'keys', sub: 'Paste Simli, OpenAI, Razorpay and D-ID keys — live instantly, stored encrypted' },
       { id: 'admins', label: 'Admins & roles', icon: 'shield', role: 'owner', sub: 'Who can access this console' },
       { label: 'Audit', icon: 'list', role: 'admin', children: [
         { id: 'audit', label: 'Audit log', sub: 'Every change made in the console' },
@@ -751,7 +752,23 @@
     const voicesF = [['en-IN-NeerjaNeural', 'Neerja (Indian, female)'], ['en-IN-AashiNeural', 'Aashi (Indian, female)'], ['en-IN-AnanyaNeural', 'Ananya (Indian, female)'], ['en-IN-KavyaNeural', 'Kavya (Indian, female)']];
     const voicesM = [['en-IN-PrabhatNeural', 'Prabhat (Indian, male)'], ['en-IN-AaravNeural', 'Aarav (Indian, male)'], ['en-IN-KunalNeural', 'Kunal (Indian, male)'], ['en-IN-RehaanNeural', 'Rehaan (Indian, male)']];
     const oaVoices = ['marin', 'cedar', 'coral', 'shimmer', 'verse', 'sage', 'alloy', 'ash', 'ballad', 'echo'];
+    const cartesia = [['3b554273-4299-48b9-9aaf-eefd438e3941', 'Indian Lady'], ['ff1bb1a9-c582-4570-9670-5f46169d0fc8', 'Indian Customer Support Lady'], ['c1abd502-9231-4558-a054-10ac950c356d', 'Hindi Narrator Woman'], ['638efaaa-4d0c-442e-b701-3fae16aad012', 'Indian Man'], ['ac7ee4fa-25db-420d-bfff-f590d740aeb2', 'Hindi Calm Man'], ['7f423809-0011-4658-ba48-a411f5e516ba', 'Hindi Narrator Man'], ['bdab08ad-4137-4548-b9db-6142854c7525', 'Hindi Reporter Man'], ['a167e0f3-df7e-4d52-a9c3-f949145efdab', 'Customer Support Man (US)']];
+    const sa = s.simliAuto || {};
+    const voiceSel = (cur) => `<select class="input" name="simliVoiceId">${(cartesia.some(([v]) => v === cur) ? cartesia : [[cur, cur]].concat(cartesia)).map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     $('#page').innerHTML = `${readOnly()}
+      <div class="card"><header><h2>How live calls work</h2><a class="btn sm" href="#/keys">API keys & test call</a></header>
+        <div class="setting"><div class="t"><b>Call engine</b><small><b>Simli Auto</b> (recommended): Simli runs the whole tutor — listens, thinks, speaks in an Indian-English Cartesia voice and moves the face. Needs only the Simli key.<br><b>OpenAI Realtime</b>: OpenAI is the brain and voice, Simli/D-ID only draw the face. Needs OpenAI credits. D-ID tutors always use this.</small></div>
+          <select class="input" id="engine" style="width:200px"><option value="simli_auto">Simli Auto</option><option value="realtime">OpenAI Realtime</option></select></div>
+        <form class="form cols" id="saF" style="margin-top:12px">
+          <label class="field"><span>Voice provider</span><select class="input" name="ttsProvider">${['Cartesia', 'ElevenLabs', 'Inworld'].map((v) => `<option ${v === sa.ttsProvider ? 'selected' : ''}>${v}</option>`).join('')}</select><small class="faint">Cartesia needs no extra key</small></label>
+          <label class="field"><span>Voice model</span><input class="input" name="ttsModel" value="${esc(sa.ttsModel || '')}"></label>
+          <label class="field"><span>Lip-sync model</span><input class="input" name="model" value="${esc(sa.model || 'fasttalk')}"><small class="faint">fasttalk = lowest delay</small></label>
+          <label class="field"><span>End call after silence (seconds)</span><input class="input" type="number" name="maxIdleTime" value="${esc(sa.maxIdleTime || 300)}"></label>
+          <label class="field"><span>Own LLM model (only with an LLM key)</span><input class="input" name="llmModel" value="${esc(sa.llmModel || '')}"></label>
+          <label class="field"><span>Speech language</span><input class="input" name="language" value="${esc(sa.language || 'en')}"></label>
+          ${can('admin') ? '<div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn primary">Save call settings</button></div>' : ''}
+        </form>
+      </div>
       <div class="card"><header><h2>Talking face for video calls</h2></header>
         <div class="setting"><div class="t"><b>Default face service</b><small>Simli lip-syncs to the AI's own voice (fastest). D-ID speaks the tutor's reply with a Microsoft Indian-English voice. Each tutor can override this below. If the chosen one has no key, the app automatically uses the other.</small></div>
           <select class="input" id="defProv" style="width:180px"><option value="simli">Simli</option><option value="did">D-ID</option></select></div>
@@ -768,7 +785,9 @@
           <div class="form cols">
             <label class="field"><span>Face service</span><select class="input" name="provider"><option value="">App default</option><option value="simli">Simli</option><option value="did">D-ID</option></select></label>
             <label class="field"><span>AI voice (Simli / voice chat)</span><select class="input" name="voice">${oaVoices.map((v) => `<option ${v === t.voice ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-            <label class="field"><span>Simli face ID</span><input class="input" name="simliFaceId" value="${esc(t.simliFaceId || '')}" placeholder="from Simli dashboard"></label>
+            <label class="field"><span>Simli Auto face ID</span><input class="input" name="simliAutoFaceId" value="${esc(t.simliAutoFaceId || '')}" placeholder="app.simli.com/avatars"></label>
+            <label class="field"><span>Simli Auto voice (Indian English)</span>${voiceSel(t.simliVoiceId || '')}</label>
+            <label class="field"><span>Simli face ID (Realtime engine)</span><input class="input" name="simliFaceId" value="${esc(t.simliFaceId || '')}" placeholder="from Simli dashboard"></label>
             <label class="field"><span>D-ID agent ID</span><input class="input" name="didAgentId" value="${esc(t.didAgentId || '')}" placeholder="from D-ID Studio"></label>
             <label class="field"><span>D-ID voice</span><select class="input" name="didVoice">${(t.gender === 'male' ? voicesM.concat(voicesF) : voicesF.concat(voicesM)).map(([v, l]) => `<option value="${v}" ${v === t.didVoice ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           </div>
@@ -787,6 +806,14 @@
       <div class="card"><header><h2>Voice chat modes</h2><span class="muted small">Kids, homemakers, students, office, everyday</span></header>
         <div class="grid g3">${S.audiences.map((a) => `<div style="padding:10px;border:1px solid var(--line);border-radius:12px"><b>${esc(a.emoji)} ${esc(a.title)}</b><div class="muted small">${esc(a.subtitle)}</div><div class="faint small" style="margin-top:6px">${a.starters.map(esc).join(' · ')}</div></div>`).join('')}</div></div>`;
     $('#defProv').value = s.avatar.provider;
+    $('#engine').value = s.avatar.engine || 'simli_auto';
+    $('#engine').onchange = (e) => can('admin') && saveSettings(null, { avatar: { engine: e.target.value } });
+    $('#saF').onsubmit = (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(e.target));
+      v.maxIdleTime = Number(v.maxIdleTime) || 300;
+      saveSettings(e.submitter, { simliAuto: v });
+    };
     $('#aiF').eagerness.value = s.ai.eagerness;
     S.tutors.forEach((t) => { const card = $(`[data-tutor="${t.id}"]`); card.querySelector('[name=provider]').value = (s.tutors?.[t.id]?.provider) || ''; });
     $('#defProv').onchange = (e) => can('admin') && saveSettings(null, { avatar: { provider: e.target.value } });
@@ -1132,6 +1159,40 @@
       const res = await fetch(`${API}/users/export.csv`, { headers: { Authorization: 'Bearer ' + token } });
       const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = 'ivora-users.csv'; a.click();
     })));
+  };
+
+
+  // ---------- API keys ----------
+  VIEWS.keys = async () => {
+    const d = await api('/keys');
+    const groups = {};
+    d.keys.forEach((k) => (groups[k.group] = groups[k.group] || []).push(k));
+    const src = (k) => (k.source === 'console' ? '<span class="pill ok">saved here</span>' : k.source === 'env' ? '<span class="pill info">from .env</span>' : k.optional ? '<span class="pill">optional</span>' : '<span class="pill failed">missing</span>');
+    $('#page').innerHTML = `<div class="banner info">${ic('shield')}<div>Keys are stored encrypted and used by the server right away — no redeploy. A key saved here replaces the one in .env. Only owners can see this page; keys are never shown in full.</div></div>
+      ${Object.entries(groups).map(([g, list]) => `<div class="card"><header><h2>${esc(g)}</h2></header>
+        ${list.map((k) => `<form class="setting keyrow" data-k="${k.key}"><div class="t"><b>${esc(k.label)}</b><small><code>${k.key}</code> ${src(k)} ${k.preview ? `<span class="faint">${esc(k.preview)}</span>` : ''}${k.hint ? ` · ${esc(k.hint)}` : ''}</small></div>
+          <div class="row"><input class="input" type="password" name="value" autocomplete="off" placeholder="${k.source === 'missing' ? 'Paste key' : 'Paste a new key to replace'}" style="width:260px">
+          <button class="btn primary sm">Save</button>${k.source === 'console' ? '<button type="button" class="btn sm" data-clear>Remove</button>' : ''}</div></form>`).join('')}</div>`).join('')}
+      <div class="card"><header><h2>Check the keys</h2><div class="row"><button class="btn" id="kTest">${ic('pulse')} Test all services</button><button class="btn primary" id="kCall">${ic('phone')} Start a test video call</button></div></header>
+        <div id="kOut" class="muted small">Test checks OpenAI, Simli, D-ID and Razorpay without charging anything. The test call starts a real 90-second Simli tutor you can open and talk to.</div></div>`;
+    $$('.keyrow').forEach((f) => {
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const value = f.value.value.trim();
+        if (!value) return toast('Paste the key first', true);
+        if (await run(e.submitter, () => api('/keys/' + f.dataset.k, { method: 'PUT', body: { value } }), 'Saved — live now')) VIEWS.keys();
+      };
+      const c = f.querySelector('[data-clear]');
+      if (c) c.onclick = async () => { if (await confirmBox('Remove this key?', 'The value from .env (if any) will be used again.', 'Remove', true)) { await run(c, () => api('/keys/' + f.dataset.k, { method: 'PUT', body: { value: '' } }), 'Removed'); VIEWS.keys(); } };
+    });
+    $('#kTest').onclick = async (e) => {
+      const r = await run(e.currentTarget, () => api('/keys/test', { body: {} }));
+      if (r) $('#kOut').innerHTML = Object.entries(r.results).map(([k, v]) => `<div class="row" style="padding:4px 0"><b style="width:90px">${esc(k)}</b>${pill(String(v).startsWith('ok') ? 'ok' : v === 'not_configured' ? 'not_configured' : 'failed').replace(/>[^<]*</, '>' + esc(v) + '<')}</div>`).join('');
+    };
+    $('#kCall').onclick = async (e) => {
+      const r = await run(e.currentTarget, () => api('/keys/test-call', { body: { tutorId: 'ivora' } }), 'Tutor is ready');
+      if (r) $('#kOut').innerHTML = `Simli tutor started (${esc(r.host)}). <a class="btn sm primary" target="_blank" rel="noopener" href="${esc(r.roomUrl)}">Open & talk</a> — allow the microphone. It ends by itself after 90 seconds.`;
+    };
   };
 
   // ---------- Help desk ----------

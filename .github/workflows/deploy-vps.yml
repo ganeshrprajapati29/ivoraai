@@ -103,7 +103,7 @@ jobs:
             [ -n "$RAZORPAY_WEBHOOK_SECRET" ] && echo "RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}"
             [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && echo "FIREBASE_SERVICE_ACCOUNT_B64=$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | base64 -w0)"
             # D-ID talking avatar (optional — Simli is used when these are empty)
-            for v in DID_API_KEY DID_AGENT_ID_FEMALE DID_AGENT_ID_MALE DID_AGENT_ID_IVORA DID_AGENT_ID_MEERA DID_AGENT_ID_ARJUN DID_AGENT_ID_KABIR DID_VOICE_FEMALE DID_VOICE_MALE AVATAR_PROVIDER; do [ -n "${!v}" ] && echo "$v=${!v}"; done
+            for v in DID_API_KEY DID_AGENT_ID_FEMALE DID_AGENT_ID_MALE DID_AGENT_ID_IVORA DID_AGENT_ID_MEERA DID_AGENT_ID_ARJUN DID_AGENT_ID_KABIR DID_VOICE_FEMALE DID_VOICE_MALE AVATAR_PROVIDER CALL_ENGINE SIMLI_TTS_API_KEY SIMLI_LLM_API_KEY; do [ -n "${!v}" ] && echo "$v=${!v}"; done
             # Admin console (https://ivoraai.io/admin)
             echo "ADMIN_EMAIL=${ADMIN_EMAIL:-admin@ivoraai.io}"
             [ -n "$ADMIN_PASSWORD" ] && echo "ADMIN_PASSWORD=${ADMIN_PASSWORD}"
@@ -131,6 +131,9 @@ jobs:
           RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DID_API_KEY: ${{ secrets.DID_API_KEY }}
+          CALL_ENGINE: ${{ secrets.CALL_ENGINE }}
+          SIMLI_TTS_API_KEY: ${{ secrets.SIMLI_TTS_API_KEY }}
+          SIMLI_LLM_API_KEY: ${{ secrets.SIMLI_LLM_API_KEY }}
           DID_AGENT_ID_FEMALE: ${{ secrets.DID_AGENT_ID_FEMALE }}
           DID_AGENT_ID_MALE: ${{ secrets.DID_AGENT_ID_MALE }}
           DID_AGENT_ID_IVORA: ${{ secrets.DID_AGENT_ID_IVORA }}

@@ -16,6 +16,8 @@ const base = [
     voice: env.TUTOR_VOICE_IVORA || 'marin',
     style: 'Warm, encouraging and patient. Celebrates small wins.',
     color: '#5B6BFF',
+    autoFace: env.SIMLI_FACE_FEMALE_1_ID || 'b9e5fba3-071a-4e35-896e-211c4d6eaa7b',
+    autoVoice: env.SIMLI_VOICE_FEMALE_1_ID || '3b554273-4299-48b9-9aaf-eefd438e3941', // Cartesia "Indian Lady"
   },
   {
     id: 'meera',
@@ -25,6 +27,8 @@ const base = [
     voice: env.TUTOR_VOICE_MEERA || 'shimmer',
     style: 'Like a kind elder sister. Explains in simple Hindi whenever the learner is confused, then switches back to English.',
     color: '#E0559B',
+    autoFace: env.SIMLI_FACE_FEMALE_2_ID || 'cace3ef7-a4c4-425d-a8cf-a5358eb0c427',
+    autoVoice: env.SIMLI_VOICE_FEMALE_2_ID || 'ff1bb1a9-c582-4570-9670-5f46169d0fc8', // Cartesia "Indian Customer Support Lady"
   },
   {
     id: 'arjun',
@@ -34,6 +38,8 @@ const base = [
     voice: env.TUTOR_VOICE_ARJUN || 'cedar',
     style: 'Confident corporate trainer. Focuses on professional English, interviews and workplace communication.',
     color: '#22A6D8',
+    autoFace: env.SIMLI_FACE_MALE_1_ID || 'dd10cb5a-d31d-4f12-b69f-6db3383c006e',
+    autoVoice: env.SIMLI_VOICE_ARJUN_ID || '638efaaa-4d0c-442e-b701-3fae16aad012', // Cartesia "Indian Man"
   },
   {
     id: 'kabir',
@@ -43,6 +49,8 @@ const base = [
     voice: env.TUTOR_VOICE_KABIR || 'verse',
     style: 'Energetic and funny, uses everyday slang and pop culture, keeps things light.',
     color: '#8B1CFF',
+    autoFace: env.SIMLI_FACE_MALE_2_ID || '7e74d6e7-d559-4394-bd56-4923a3ab75ad',
+    autoVoice: env.SIMLI_VOICE_KABIR_ID || '638efaaa-4d0c-442e-b701-3fae16aad012', // Cartesia "Indian Man"
   },
 ];
 const ids = base.map((t) => t.id);
@@ -63,6 +71,8 @@ function resolve(t) {
     ...t,
     simliFaceId: env[`SIMLI_FACE_ID_${t.id.toUpperCase()}`] || config.simli.faceId || '',
     ...didDefaults(t),
+    simliAutoFaceId: t.autoFace,
+    simliVoiceId: t.autoVoice,
     enabled: true,
     provider: '',
     ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== null && v !== undefined)),
@@ -74,6 +84,11 @@ function resolve(t) {
   if (provider === 'did' && !didReady && simliReady) provider = 'simli';
   if (provider === 'simli' && !simliReady && didReady) provider = 'did';
   merged.provider = provider;
+  // Call engine: Simli Auto (needs only the Simli key) or OpenAI Realtime + face
+  let engine = (s.avatar?.engine || 'simli_auto').toLowerCase();
+  if (provider === 'did') engine = 'realtime'; // D-ID speaks text from OpenAI
+  if (engine === 'simli_auto' && !config.simli.apiKey && config.openai.apiKey) engine = 'realtime';
+  merged.engine = engine;
   merged.faceId = merged.simliFaceId; // older code reads tutor.faceId
   return merged;
 }

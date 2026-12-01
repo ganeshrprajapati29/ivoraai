@@ -23,6 +23,7 @@ app.use(cors());
 app.use('/api/billing/webhook', express.raw({ type: '*/*', limit: '1mb' })); // Razorpay needs the raw body
 app.use(express.json({ limit: '2mb' }));
 const { getSettings } = require('./services/settings');
+require('./services/keys'); // API keys saved in the admin console → process.env
 
 // Admin panel (ivoraai.io / admin.ivoraai.io): the root goes straight to the panel
 app.get('/', (req, res, next) => {
@@ -120,6 +121,11 @@ app.get('/call', (req, res) => {
 app.get('/voice', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, '..', 'public', 'voice.html'));
+});
+// Daily (room client for Simli Auto calls), served from our own server so the call page loads fast
+app.get('/static/daily.js', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=604800');
+  res.sendFile(require.resolve('@daily-co/daily-js/dist/daily.js'));
 });
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.use('/media', express.static(UPLOAD_DIR, { maxAge: '30d', fallthrough: false }));

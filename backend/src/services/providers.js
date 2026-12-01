@@ -92,7 +92,29 @@ async function deepCheck() {
       out.did = 'unreachable';
     }
   } else out.did = 'not_configured';
+  out.razorpay = await checkRazorpay();
   return out;
 }
 
-module.exports = { providerError, markOk, status, deepCheck, classify };
+/** Validates the Razorpay keys (reads one payment; creates nothing). */
+async function checkRazorpay() {
+  const id = process.env.RAZORPAY_KEY_ID;
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!id || !secret) return 'not_configured';
+  try {
+    const r = await fetch('https://api.razorpay.com/v1/payments?count=1', {
+      headers: { Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (r.ok) return id.startsWith('rzp_test_') ? 'ok (test mode)' : 'ok (live)';
+    return r.status === 401 ? 'invalid_key' : `error_${r.status}`;
+  } catch {
+    return 'unreachable';
+  }
+}
+
+function reset() {
+  for (const k of Object.keys(last)) delete last[k];
+}
+
+module.exports = { providerError, markOk, status, deepCheck, classify, checkRazorpay, reset };

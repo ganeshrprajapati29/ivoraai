@@ -314,6 +314,12 @@ function onEvent(ev) {
 function send(obj) { try { state.dc?.readyState === 'open' && state.dc.send(JSON.stringify(obj)); } catch {} }
 function sendText(text) {
   text = String(text || '').trim();
+  if (state.auto && text) {
+    // Simli Auto listens only: the learner says it out loud (that's the practice!)
+    toast(`Say it out loud: "${text}"`);
+    $('chips').classList.add('hide');
+    return;
+  }
   if (!text || !state.dc) return;
   if (state.speaking) { send({ type: 'response.cancel' }); send({ type: 'output_audio_buffer.clear' }); }
   send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } });
@@ -346,6 +352,7 @@ async function start() {
   $('modeText').textContent = `${session.audience?.emoji || '💬'} ${session.audience?.title || 'Voice chat'} · ${state.tutorName}`;
   showStarters(session.audience?.starters);
   setStatus(`Connecting to ${state.tutorName}…`);
+  if (session.engine === 'simli_auto' && session.auto?.roomUrl) return startAuto(session, micP);
 
   try {
     state.mic = await micP;
@@ -384,12 +391,74 @@ async function start() {
   }
 }
 
+// ---------- Simli Auto (audio only here: the tutor's voice + our orb) ----------
+function loadScript(src) {
+  return new Promise((resolve, reject) => { const el = document.createElement('script'); el.src = src; el.onload = resolve; el.onerror = reject; document.head.appendChild(el); });
+}
+async function startAuto(session, micP) {
+  state.auto = true;
+  const ti = $('textIn'); ti.disabled = true; ti.placeholder = `Just speak — ${state.tutorName} is listening`;
+  try {
+    state.mic = await micP; // only for the "you are speaking" ring; the room opens its own mic
+    state.micLevel = analyser(state.mic);
+    if (!window.Daily) await loadScript('/static/daily.js');
+    const call = window.Daily.createCallObject({ audioSource: true, videoSource: false, subscribeToTracksAutomatically: true });
+    state.daily = call;
+    let joined = false;
+    const out = new Audio(); out.autoplay = true;
+    const voiceReady = new Promise((resolve) => {
+      call.on('track-started', ({ participant, track }) => {
+        if (!participant || participant.local || track.kind !== 'audio') return;
+        const ms = new MediaStream([track]);
+        out.srcObject = ms; out.play().catch(() => {});
+        state.aiLevel = analyser(ms);
+        resolve();
+      });
+      setTimeout(resolve, 20000);
+    });
+    call.on('active-speaker-change', (e) => {
+      const me = call.participants().local?.session_id;
+      const tutorTalking = !!e?.activeSpeaker?.peerId && e.activeSpeaker.peerId !== me;
+      state.speaking = tutorTalking; state.userSpeaking = !tutorTalking && e?.activeSpeaker?.peerId === me;
+      $('orb').classList.toggle('idle', !tutorTalking);
+      refreshStatus();
+    });
+    call.on('app-message', (e) => {
+      const d = e?.data || {};
+      const text = (d.text || d.transcript || d.content || d.message || '').toString().trim();
+      if (!text || d.final === false || d.is_final === false) return;
+      const role = /user|human|learner/.test(String(d.role || d.speaker || d.from || '').toLowerCase()) ? 'user' : 'tutor';
+      state.transcript.push({ role, text }); addCaption(role, text);
+      if (role === 'tutor') scheduleHint(text);
+    });
+    call.on('participant-left', (e) => { if (joined && !e?.participant?.local && !state.ending) endChat('tutor_left'); });
+    call.on('left-meeting', () => { if (!state.ending) endChat('room_closed'); });
+    call.on('error', (e) => { console.warn('[daily]', e); if (!state.ending) { cleanup(); overlay('Call disconnected', 'Please try again.', 'Go back'); } });
+    await call.join({ url: session.auto.roomUrl, userName: 'Learner', startVideoOff: true, startAudioOff: false });
+    joined = true;
+    await voiceReady;
+    $('orb').classList.remove('connecting'); $('orb').classList.add('idle');
+    state.ctx?.resume?.();
+    refreshStatus();
+    startTimer();
+    requestAnimationFrame(animate);
+    toApp({ type: 'started', callId: state.callId });
+  } catch (e) {
+    console.error(e);
+    const denied = e?.name === 'NotAllowedError';
+    cleanup();
+    overlay(denied ? 'Microphone blocked' : 'Could not connect', denied ? 'Please allow microphone access for Ivora AI in your phone settings.' : 'Check your internet and try again.', 'Go back');
+    toApp({ type: 'error', message: e?.message || 'connect_failed' });
+  }
+}
+
 function cleanup() {
   clearInterval(state.tick); clearTimeout(hintTimer);
   try { state.dc?.close(); } catch {}
   try { state.pc?.close(); } catch {}
   try { state.mic?.getTracks().forEach((t) => t.stop()); } catch {}
   try { state.ctx?.close(); } catch {}
+  if (state.daily) { const d = state.daily; state.daily = null; d.leave().catch(() => {}).finally(() => d.destroy().catch(() => {})); }
 }
 async function endChat(reason = 'user') {
   if (state.ending) return;
@@ -398,7 +467,7 @@ async function endChat(reason = 'user') {
   if (state.liveText.trim()) state.transcript.push({ role: 'tutor', text: state.liveText.trim() });
   cleanup();
   if (!state.callId) return toApp({ type: 'closed' });
-  const spoke = state.transcript.some((t) => t.role === 'user');
+  const spoke = state.transcript.some((t) => t.role === 'user') || (state.auto && durationSeconds >= 20);
   overlay('Nice talking! 🎉', spoke ? 'Preparing your feedback…' : 'See you next time.');
   try { await api(`/api/calls/${state.callId}/end`, { transcript: state.transcript, durationSeconds }); } catch (e) { console.warn(e); }
   toApp({ type: spoke ? 'ended' : 'closed', callId: state.callId, reason });
@@ -412,6 +481,7 @@ $('sendBtn').addEventListener('click', () => { sendText(input.value); input.valu
 $('micBtn').addEventListener('click', () => {
   state.muted = !state.muted;
   state.mic?.getAudioTracks().forEach((t) => (t.enabled = !state.muted));
+  try { state.daily?.setLocalAudio(!state.muted); } catch {}
   $('micBtn').classList.toggle('off', state.muted);
   $('micOn').style.display = state.muted ? 'none' : 'block';
   $('micOff').style.display = state.muted ? 'block' : 'none';

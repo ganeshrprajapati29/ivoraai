@@ -2,6 +2,7 @@
 // OpenAI / Simli keys, walking through the whole learner journey. Used by CI before deploying.
 //   MONGODB_URI=... REDIS_URL=... OPENAI_API_KEY=... SIMLI_API_KEY=... SIMLI_FACE_ID=... node scripts/e2e.js
 process.env.OTP_DEV_MODE = 'true';
+process.env.CALL_ENGINE = process.env.CALL_ENGINE || 'realtime'; // CI must not start paid Simli Auto sessions
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'e2e-secret';
 process.env.ADMIN_EMAIL = 'owner@e2e.test';
 process.env.ADMIN_PASSWORD = 'e2e-admin-pass-123';
@@ -540,6 +541,20 @@ const assert = (c, m) => {
     const xu = await admin('GET', `/users/${u.user.id}/extra`);
     assert(Array.isArray(xu.badges), 'extra');
     await admin('DELETE', `/users/${u.user.id}`);
+  });
+  await step('admin: API keys saved in the console reach the server (encrypted)', async () => {
+    const k = await admin('GET', '/keys');
+    assert(k.keys.some((x) => x.key === 'SIMLI_API_KEY'), 'keys list');
+    const before = process.env.DID_API_KEY;
+    await admin('PUT', '/keys/DID_API_KEY', { value: 'e2e-test-key-1234' });
+    assert(process.env.DID_API_KEY === 'e2e-test-key-1234', 'not applied');
+    const doc = await require('../src/services/settings').Setting.findById('app').lean();
+    assert(!JSON.stringify(doc.secrets).includes('e2e-test-key-1234'), 'stored in plain text');
+    const k2 = await admin('GET', '/keys');
+    const row = k2.keys.find((x) => x.key === 'DID_API_KEY');
+    assert(row.source === 'console' && !row.preview.includes('test-key'), 'masking');
+    await admin('PUT', '/keys/DID_API_KEY', { value: '' });
+    assert(process.env.DID_API_KEY === before, 'not restored');
   });
   await step('admin: calls, payments, curriculum, certificates, audit, admins', async () => {
     await admin('GET', '/calls');

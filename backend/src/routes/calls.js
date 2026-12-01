@@ -5,7 +5,8 @@ const { asyncH, istDay, previousDay } = require('../utils');
 const { config } = require('../config');
 const CallSession = require('../models/CallSession');
 const { allScenarios, getScenario } = require('../services/scenarios');
-const { createRealtimeClientSecret, analyseTranscript, suggestReplies } = require('../services/openai');
+const { createRealtimeClientSecret, analyseTranscript, suggestReplies, buildTutorInstructions } = require('../services/openai');
+const simliAuto = require('../services/simliAuto');
 const { lessonIndex } = require('../services/curriculum');
 const { getLessonContent } = require('../services/lessonContent');
 const cache = require('../cache');
@@ -88,26 +89,37 @@ router.post(
       }
     }
 
-    const [simliToken, openai] = await Promise.all([
-      // Voice chat is audio only: no avatar session needed (faster, cheaper)
-      avatarProvider === 'simli' ? createSimliSessionToken({ maxSessionLength: allowedSeconds + 15, faceId: tutor.simliFaceId }) : Promise.resolve(null),
-      createRealtimeClientSecret({
-        user,
-        scenario,
-        safetyId,
-        extra: {
-          memories,
-          lesson,
-          lessonContent,
-          tutor,
-          mode,
-          followUp: mode === 'talk' ? user.nextOpener || '' : '',
-          recentTopics: (user.recentTopics || []).slice(-5),
-          audience,
-          textOnly: avatarProvider === 'did',
-        },
-      }),
-    ]);
+    const extra = {
+      memories,
+      lesson,
+      lessonContent,
+      tutor,
+      mode,
+      followUp: mode === 'talk' ? user.nextOpener || '' : '',
+      recentTopics: (user.recentTopics || []).slice(-5),
+      audience,
+      textOnly: avatarProvider === 'did',
+    };
+    // Simli Auto runs the whole tutor (voice chat too — the learner just doesn't see the face)
+    const engine = tutor.engine === 'simli_auto' ? 'simli_auto' : 'realtime';
+    let simliToken = null;
+    let openai = null;
+    let auto = null;
+    if (engine === 'simli_auto') {
+      auto = await simliAuto.startAutoSession({
+        faceId: tutor.simliAutoFaceId,
+        voiceId: tutor.simliVoiceId,
+        systemPrompt: buildTutorInstructions(user, scenario, { ...extra, autoEngine: true }).slice(0, 12000),
+        firstMessage: firstLine({ user, tutor, mode, scenario, lesson, audience, followUp: extra.followUp }),
+        maxSessionLength: allowedSeconds + 15,
+      });
+    } else {
+      [simliToken, openai] = await Promise.all([
+        // Voice chat is audio only: no avatar session needed (faster, cheaper)
+        avatarProvider === 'simli' ? createSimliSessionToken({ maxSessionLength: allowedSeconds + 15, faceId: tutor.simliFaceId }) : Promise.resolve(null),
+        createRealtimeClientSecret({ user, scenario, safetyId, extra }),
+      ]);
+    }
     if (mode === 'talk' && user.nextOpener) {
       user.nextOpener = '';
       await user.save();
@@ -120,7 +132,9 @@ router.post(
       mode,
       tutorId: tutor.id,
       audience: audience?.id,
-      avatarProvider,
+      avatarProvider: engine === 'simli_auto' ? (mode === 'voice' ? 'none' : 'simli_auto') : avatarProvider,
+      engine,
+      simliSessionId: auto?.sessionId,
       allowedSeconds,
     });
     if (avatarProvider === 'did') {
@@ -135,10 +149,12 @@ router.post(
         : { id: scenario.id, title: scenario.title, emoji: scenario.emoji },
       lessonId: lesson?.id || null,
       simli: simliToken ? { sessionToken: simliToken } : null,
-      avatar: { provider: avatarProvider },
+      engine,
+      auto: auto ? { roomUrl: auto.roomUrl } : null,
+      avatar: { provider: engine === 'simli_auto' ? 'simli_auto' : avatarProvider },
       audience: audience ? { id: audience.id, title: audience.title, emoji: audience.emoji, starters: audience.starters } : null,
-      voice: openai.voice,
-      openai: { clientSecret: openai.value, model: openai.model },
+      voice: openai?.voice || null,
+      openai: openai ? { clientSecret: openai.value, model: openai.model } : null,
       mode,
       tutor: { id: tutor.id, name: tutor.name },
       tutorName: tutor.name,
@@ -218,10 +234,19 @@ router.post(
     const reported = Math.max(0, Math.round(Number(req.body?.durationSeconds) || 0));
     const duration = Math.min(Math.max(reported, Math.min(serverSeconds, 30)), serverSeconds, call.allowedSeconds + 30);
 
-    const transcript = (Array.isArray(req.body?.transcript) ? req.body.transcript : [])
+    let transcript = (Array.isArray(req.body?.transcript) ? req.body.transcript : [])
       .filter((t) => (t.role === 'user' || t.role === 'tutor') && typeof t.text === 'string' && t.text.trim())
       .slice(-200)
       .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 4000) }));
+    // Simli Auto keeps the conversation on its side: fetch it for feedback
+    if (call.engine === 'simli_auto' && call.simliSessionId && transcript.filter((t) => t.role === 'user').length < 2) {
+      let fromSimli = await simliAuto.getAutoTranscript(call.simliSessionId);
+      if (!fromSimli.length) {
+        await new Promise((r) => setTimeout(r, 2500));
+        fromSimli = await simliAuto.getAutoTranscript(call.simliSessionId);
+      }
+      if (fromSimli.length) transcript = fromSimli;
+    }
 
     call.transcript = transcript;
     call.durationSeconds = duration;
@@ -240,10 +265,7 @@ router.post(
     try {
       call.feedback = await analyseTranscript({ user: req.user, scenario, transcript });
     } catch (e) {
-      call.feedback = {
-        overallScore: 0, summary: 'We could not generate feedback this time. Your practice still counts!',
-        corrections: [], newWords: [], tips: [],
-      };
+      call.feedback = basicFeedback(transcript, duration);
     }
 
     // XP: 10 per minute spoken + bonus for good score
@@ -349,6 +371,47 @@ function serialise(call) {
     wordsSaved: call.wordsSaved || 0,
     feedback: call.feedback,
     transcript: call.transcript,
+  };
+}
+
+// Opening line the tutor says as soon as the learner joins (Simli Auto)
+function firstLine({ user, tutor, mode, scenario, lesson, audience, followUp }) {
+  const name = user.name ? ` ${user.name.split(' ')[0]}` : '';
+  if (mode === 'onboarding') {
+    return user.name
+      ? `Hello${name}! Welcome to Ivora AI. I am ${tutor.name}, your English coach. Tell me, which language do you speak at home?`
+      : `Hello! Welcome to Ivora AI. I am ${tutor.name}, your English coach. What is your name?`;
+  }
+  if (lesson) return `Hi${name}! Today we will practise "${lesson.title}". Are you ready?`;
+  if (followUp) return `Hi${name}! Good to see you again. ${followUp}`;
+  if (mode === 'help') return `Hi${name}! I am ${tutor.name}. Ask me any English doubt — a word, grammar, or how to say something.`;
+  if (mode === 'voice') {
+    return audience?.id === 'kids'
+      ? `Hello${name}! I am ${tutor.name}. Shall we play a fun English game today?`
+      : `Hi${name}! I am ${tutor.name}. How is your day going?`;
+  }
+  if (scenario?.id && scenario.id !== 'free_talk') return `Hi${name}! Let's practise: ${scenario.title}. Shall we begin?`;
+  return `Hi${name}! I am ${tutor.name}. How are you today?`;
+}
+
+// Simple feedback when the AI feedback service is unavailable
+function basicFeedback(transcript, duration) {
+  const mine = transcript.filter((t) => t.role === 'user');
+  const words = mine.reduce((n, t) => n + t.text.split(/\s+/).filter(Boolean).length, 0);
+  const minutes = Math.max(1, duration / 60);
+  const pace = words / minutes;
+  const score = mine.length ? Math.min(85, Math.round(40 + Math.min(25, mine.length * 2) + Math.min(20, pace / 4))) : 0;
+  return {
+    overallScore: score,
+    fluencyScore: score,
+    grammarScore: score ? Math.max(30, score - 5) : 0,
+    vocabularyScore: score ? Math.max(30, score - 3) : 0,
+    summary: mine.length
+      ? `Nice practice! You spoke ${words} words in ${mine.length} turns. Keep talking every day — confidence grows with every call.`
+      : 'Your practice still counts! Next time, try to speak a little more — even short answers help.',
+    corrections: [],
+    newWords: [],
+    tips: ['Answer in full sentences, not just one word.', 'If you get stuck, say it in Hindi — your tutor will help you say it in English.'],
   };
 }
 

@@ -12,6 +12,21 @@ Everything marked *(admin)* can also be changed later from the admin console wit
 | `APITXT_API_KEY` | WhatsApp OTP login |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | First owner login for https://ivoraai.io/admin (password 8+ characters) |
 
+## Easiest: paste keys in the admin console
+Owner login → **System → API keys**. Paste the Simli, OpenAI, Razorpay or D-ID key and press Save — the server uses it at once
+(no redeploy), stores it encrypted and never shows it in full. "Test all services" and "Start a test video call" check them.
+
+## Live calls (Simli Auto — default)
+Simli runs the whole tutor: hears the learner, thinks, speaks with a Cartesia **Indian-English** voice and lip-syncs the face.
+Only `SIMLI_API_KEY` is needed. Faces and voices per tutor are set in Admin → Tutors & AI:
+Ivora = Indian Lady, Meera = Indian Customer Support Lady, Arjun and Kabir = Indian Man.
+| Optional | Default |
+|---|---|
+| `CALL_ENGINE` | `simli_auto` (or `realtime` = OpenAI Realtime brain + Simli/D-ID face; needs OpenAI credits) |
+| `SIMLI_LLM_API_KEY` | empty = Simli's managed AI; set an OpenAI key to use `SIMLI_LLM_MODEL` (default gpt-4.1) |
+| `SIMLI_TTS_API_KEY` | only for ElevenLabs voices |
+| `SIMLI_MODEL`, `SIMLI_MAX_IDLE_TIME`, `SIMLI_STT_LANGUAGE`, `SIMLI_TTS_PROVIDER`, `SIMLI_TTS_MODEL` | fasttalk, 300, en, Cartesia, sonic-turbo-2025-03-07 |
+
 ## Video tutor faces (use one or both)
 | Secret | What it is |
 |---|---|
