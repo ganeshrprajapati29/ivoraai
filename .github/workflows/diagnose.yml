@@ -44,6 +44,8 @@ jobs:
           echo "== certs"; ls /etc/letsencrypt/live 2>/dev/null
           echo "== web roots"; ls -la /var/www 2>/dev/null; ls /opt 2>/dev/null
           echo "== ivora app"; cd /opt/ivora && docker compose -p ivora ps --format '{{.Service}} {{.State}}'
+          echo "== domains"; for d in ivoraai.io admin.ivoraai.io api.ivoraai.io; do echo "$d health=$(curl -s -o /dev/null -w '%{http_code}' https://$d/health) admin=$(curl -s -o /dev/null -w '%{http_code}' https://$d/admin/)"; done
+          echo "== admin owner log"; docker logs ivora-backend-1 2>&1 | grep -E '\[admin\]' | tail -5
           REMOTE
           cat out.txt
           grep -v '^\s*$' out.txt | head -150 | cut -c1-300 | awk 'BEGIN{ORS=" ⏎ "}{print}' | fold -w 3500 | sed -e '$a\' | while IFS= read -r l; do echo "::warning::$l"; done
