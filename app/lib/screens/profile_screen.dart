@@ -245,7 +245,7 @@ class ProfileScreen extends StatelessWidget {
           title: Text('Daily reminders', style: t.titleMedium),
           subtitle: Text('Practice reminders and streak alerts with sound', style: t.bodySmall),
           value: u.notify,
-          activeColor: IvoraColors.blue,
+          activeThumbColor: IvoraColors.blue,
           onChanged: (v) async {
             await s.updateProfile({'notify': v});
             if (v) {

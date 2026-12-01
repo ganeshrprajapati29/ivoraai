@@ -41,7 +41,15 @@ If the chosen face service has no key, the app automatically uses the other one.
 | `OTP_DEV_MODE` | `false` (never `true` in production) |
 | `APITXT_WA_TEMPLATE_NAME`, `APITXT_PROJECT_REF_ID` | apitxt template options |
 
+## Feature switches (optional, default on — also switchable in Admin → App settings → Features)
+`FEATURE_VIDEO_CALL`, `FEATURE_VOICE_CHAT`, `FEATURE_ROLEPLAY`, `FEATURE_LESSONS`, `FEATURE_VOCAB`, `FEATURE_LEADERBOARD`,
+`FEATURE_BADGES`, `FEATURE_DAILY_CHALLENGE`, `FEATURE_WORD_OF_DAY`, `FEATURE_BANNERS`, `FEATURE_REFERRAL`, `FEATURE_PAYMENTS`,
+`FEATURE_COUPONS`, `FEATURE_WALLET`, `FEATURE_HELP_DESK`, `FEATURE_HINDI_HELP` — set to `false` to hide.
+
 ## Changed live from the admin console (defaults from .env)
 Plans & prices, free/premium daily minutes, call length, wallet top-ups, referral bonuses, features on/off,
 maintenance mode, announcement banner, minimum app version, support links, reminders, tutor names/taglines/
 styles/voices/faces, AI models, accent and extra rules.
+Content (no .env needed): home banners, word of the day, daily challenges, badges, role-play scenarios, voice-chat modes,
+onboarding choices, FAQ, pages (privacy/terms/about/refund at ivoraai.io/privacy …), coupons, notification templates,
+scheduled pushes and help-desk tickets.

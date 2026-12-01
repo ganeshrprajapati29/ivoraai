@@ -5,7 +5,6 @@ import '../models.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../widgets/media.dart';
-import '../widgets/brand_art.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});

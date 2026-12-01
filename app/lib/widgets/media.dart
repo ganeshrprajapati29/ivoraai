@@ -3,13 +3,13 @@ import 'package:video_player/video_player.dart';
 import '../theme.dart';
 
 /// Designer artwork, in one place so every screen uses the same files.
-///   assets/tutors/<id>.webp        round portrait (head + shoulders, transparent)
-///   assets/tutors/<id>_full.webp   full character (transparent)
-///   assets/video/tutor_<id>.mp4    short looping clip of the tutor (muted) + _poster.jpg
-///   assets/icons3d/<name>.webp     glossy 3D icons (streak, xp, trophy, lessons…)
-///   assets/illus/<name>.webp       3D illustrations (phone_otp, progress, vocabulary…)
-///   assets/photos/<name>.webp      lifestyle photos (stages, goals, heroes) + mesh backgrounds
-///   assets/roleplay/<name>.webp    square role-play artwork
+///   `assets/tutors/<id>.webp`        round portrait (head + shoulders, transparent)
+///   `assets/tutors/<id>_full.webp`   full character (transparent)
+///   `assets/video/tutor_<id>.mp4`    short looping clip of the tutor (muted) + _poster.jpg
+///   `assets/icons3d/<name>.webp`     glossy 3D icons (streak, xp, trophy, lessons…)
+///   `assets/illus/<name>.webp`       3D illustrations (phone_otp, progress, vocabulary…)
+///   `assets/photos/<name>.webp`      lifestyle photos (stages, goals, heroes) + mesh backgrounds
+///   `assets/roleplay/<name>.webp`    square role-play artwork
 class Media {
   static const tutorIds = {'ivora', 'meera', 'arjun', 'kabir'};
   static String tid(String id) => tutorIds.contains(id) ? id : 'ivora';

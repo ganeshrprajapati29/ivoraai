@@ -5,7 +5,6 @@ import '../services/app_state.dart';
 import '../services/voice.dart';
 import '../theme.dart';
 import '../widgets/media.dart';
-import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
 import '../widgets/voice_widgets.dart';
 

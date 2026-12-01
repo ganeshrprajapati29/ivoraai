@@ -66,10 +66,12 @@ class _PlanScreenState extends State<PlanScreen> {
 
   Future<void> _custom() async {
     final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: _hour, minute: _minute));
-    if (t != null) setState(() {
-      _hour = t.hour;
-      _minute = t.minute;
-    });
+    if (t != null) {
+      setState(() {
+        _hour = t.hour;
+        _minute = t.minute;
+      });
+    }
   }
 
   Future<void> _finish() async {
