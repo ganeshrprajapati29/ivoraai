@@ -47,7 +47,9 @@ const assert = (c, m) => {
 
 (async () => {
   await connectDb();
+  await require('../src/services/content').seedIfEmpty(); // let the start-up seed finish first
   await mongoose.connection.db.dropDatabase();
+  await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes().catch(() => {})));
   await require('../src/services/content').seedIfEmpty();
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -449,7 +451,9 @@ const assert = (c, m) => {
     const f = await call('GET', '/api/content/faq');
     assert(f.groups.length >= 2, 'faq');
     const h = await call('GET', '/api/content/home');
-    assert(h.banners.length >= 1 && h.wordOfDay && h.challenge, 'home content');
+    assert(h.banners.length === 3 && h.wordOfDay && h.challenge, `home content: ${h.banners.length} banners`);
+    const sc = await call('GET', '/api/scenarios');
+    assert(new Set(sc.scenarios.map((x) => x.id)).size === sc.scenarios.length, 'duplicate scenarios');
     const c = await call('GET', '/api/app-config');
     assert(c.options.language.length > 5 && c.options.goal.length > 3 && c.features.badges === true, 'options');
     return `${h.banners.length} banners, word=${h.wordOfDay.word}`;

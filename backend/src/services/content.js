@@ -84,7 +84,27 @@ const SEED = {
   ],
 };
 
-async function seedIfEmpty() {
+// Runs one at a time (two callers at start-up must not both insert the defaults).
+let seedChain = Promise.resolve();
+function seedIfEmpty() {
+  seedChain = seedChain.then(doSeed, doSeed);
+  return seedChain;
+}
+
+/** Removes accidental duplicates of seeded rows (keeps the oldest). */
+async function dedupe(Model, keys, only = null) {
+  const groups = await Model.aggregate([
+    ...(only ? [{ $match: only }] : []),
+    { $sort: { createdAt: 1 } },
+    { $group: { _id: Object.fromEntries(keys.map((k) => [k, `$${k}`])), ids: { $push: '$_id' }, n: { $sum: 1 } } },
+    { $match: { n: { $gt: 1 } } },
+  ]);
+  const extra = groups.flatMap((g) => g.ids.slice(1));
+  if (extra.length) await Model.deleteMany({ _id: { $in: extra } });
+  return extra.length;
+}
+
+async function doSeed() {
   if (mongoose.connection.readyState !== 1) return;
   const { scenarios: defScen } = require('./scenarios');
   const { audiences: defAud } = require('./audiences');
@@ -113,6 +133,26 @@ async function seedIfEmpty() {
     } catch (e) {
       console.warn('[content] seed', Model.modelName, e.message);
     }
+  }
+  try {
+    const removed = (
+      await Promise.all([
+        dedupe(C.ScenarioDoc, ['key']),
+        dedupe(C.AudienceDoc, ['key']),
+        dedupe(C.Badge, ['key']),
+        dedupe(C.Page, ['slug']),
+        dedupe(C.NotifTemplate, ['key']),
+        // only the built-in rows: admins may add look-alike rows on purpose
+        dedupe(C.Faq, ['question'], { question: { $in: SEED.faq.map((x) => x[1]) } }),
+        dedupe(C.WordOfDay, ['word'], { word: { $in: SEED.words.map((x) => x[0]) } }),
+        dedupe(C.Challenge, ['sentence'], { sentence: { $in: SEED.challenges.map((x) => x[2]) } }),
+        dedupe(C.Banner, ['title'], { title: { $in: SEED.banners.map((x) => x[0]) } }),
+        dedupe(C.OptionItem, ['group', 'value']),
+      ])
+    ).reduce((a, b) => a + b, 0);
+    if (removed) console.log(`[content] removed ${removed} duplicate rows`);
+  } catch (e) {
+    console.warn('[content] dedupe', e.message);
   }
   await refresh();
 }
