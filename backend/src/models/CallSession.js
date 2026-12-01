@@ -16,6 +16,7 @@ const callSessionSchema = new mongoose.Schema(
     mode: { type: String, default: 'talk' },
     audience: { type: String },
     tutorId: { type: String },
+    avatarProvider: { type: String }, // none (voice) | simli | did
     status: { type: String, enum: ['active', 'ended'], default: 'active' },
     startedAt: { type: Date, default: Date.now },
     endedAt: { type: Date },

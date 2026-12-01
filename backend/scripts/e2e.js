@@ -48,6 +48,7 @@ const assert = (c, m) => {
 (async () => {
   await connectDb();
   await mongoose.connection.db.dropDatabase();
+  await require('../src/services/content').seedIfEmpty();
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   ai = await require('../src/services/providers').deepCheck();
@@ -439,6 +440,101 @@ const assert = (c, m) => {
     const inbox = await call('GET', '/api/notifications');
     assert(inbox.items.some((n) => n.title === 'E2E broadcast'), 'not in inbox');
     return `${pv.users} learners`;
+  });
+  await step('content: seeded pages, FAQ, home content, onboarding options', async () => {
+    const p = await call('GET', '/api/content/pages/privacy');
+    assert(p.title && p.body.length > 20, 'privacy page');
+    const web = await fetch(base + '/privacy');
+    assert(web.ok && (await web.text()).includes('Privacy'), 'public privacy page');
+    const f = await call('GET', '/api/content/faq');
+    assert(f.groups.length >= 2, 'faq');
+    const h = await call('GET', '/api/content/home');
+    assert(h.banners.length >= 1 && h.wordOfDay && h.challenge, 'home content');
+    const c = await call('GET', '/api/app-config');
+    assert(c.options.language.length > 5 && c.options.goal.length > 3 && c.features.badges === true, 'options');
+    return `${h.banners.length} banners, word=${h.wordOfDay.word}`;
+  });
+  await step('daily challenge: wrong sentence fails, right one gives XP once', async () => {
+    const h = await call('GET', '/api/content/home');
+    const bad = await call('POST', '/api/content/challenge', { heard: 'banana' });
+    assert(!bad.passed && bad.xpEarned === 0, 'bad passed');
+    const ok = await call('POST', '/api/content/challenge', { heard: h.challenge.sentence });
+    assert(ok.passed && ok.xpEarned > 0, 'good failed');
+    const again = await call('POST', '/api/content/challenge', { heard: h.challenge.sentence });
+    assert(again.xpEarned === 0 && again.alreadyDone, 'xp twice');
+    const h2 = await call('GET', '/api/content/home');
+    assert(h2.challenge.done, 'not marked done');
+    return `score ${ok.score}, +${ok.xpEarned} XP`;
+  });
+  await step('badges: list with progress, earned ones awarded', async () => {
+    const b = await call('GET', '/api/content/badges');
+    assert(b.total >= 10 && b.badges.every((x) => typeof x.progress === 'number'), 'badges');
+    return `${b.earned}/${b.total} earned`;
+  });
+  await step('help desk: learner ticket → admin reply → learner sees it', async () => {
+    const t = await call('POST', '/api/support/tickets', { subject: 'Payment issue', category: 'Payment', message: 'I paid but premium is not active' });
+    const list = await admin('GET', '/tickets?status=open');
+    assert(list.items.some((x) => x._id === t.ticket.id), 'admin cannot see ticket');
+    await admin('POST', `/tickets/${t.ticket.id}/reply`, { text: 'Fixed it for you!', status: 'resolved' });
+    const mine = await call('GET', '/api/support/tickets');
+    assert(mine.tickets[0].unread && mine.tickets[0].status === 'resolved', 'not unread');
+    const full = await call('GET', `/api/support/tickets/${t.ticket.id}`);
+    assert(full.ticket.messages.length === 2 && full.ticket.messages[1].from === 'admin', 'thread');
+    await call('POST', `/api/support/tickets/${t.ticket.id}/reply`, { message: 'Thanks!' });
+    const c = await admin('GET', '/counters');
+    assert(c.tickets >= 1, 'counter');
+  });
+  await step('admin content manager: schemas, create/edit/bulk/delete reach the app', async () => {
+    const r = await admin('GET', '/resources');
+    assert(r.resources.length >= 15, 'resources');
+    const b = await admin('POST', '/r/banners', { title: 'E2E banner', link: 'voice', audience: 'all', order: -1 });
+    let h = await call('GET', '/api/content/home');
+    assert(h.banners[0].title === 'E2E banner', 'banner not first');
+    await admin('PUT', `/r/banners/${b.item._id}`, { title: 'E2E banner 2' });
+    await admin('POST', '/r/banners/bulk', { ids: [b.item._id], action: 'deactivate' });
+    h = await call('GET', '/api/content/home');
+    assert(!h.banners.some((x) => x.title.startsWith('E2E banner')), 'inactive banner shown');
+    await admin('DELETE', `/r/banners/${b.item._id}`);
+    // scenarios edited in admin reach /api/scenarios
+    const sc = await admin('GET', '/r/scenarios?q=job');
+    assert(sc.items.length, 'scenario seed');
+    await admin('PUT', `/r/scenarios/${sc.items[0]._id}`, { title: 'Job interview (E2E)' });
+    const pub = await call('GET', '/api/scenarios');
+    assert(pub.scenarios.some((x) => x.title === 'Job interview (E2E)'), 'scenario edit not live');
+    // validation
+    let rejected = false;
+    try { await admin('POST', '/r/badges', { key: 'x', title: 'X', rule: 'nope', threshold: 1 }); } catch { rejected = true; }
+    assert(rejected, 'bad enum accepted');
+    const csv = await fetch(base + '/admin-api/export/faq', { headers: { Authorization: `Bearer ${adminToken}` } });
+    assert(csv.ok && (await csv.text()).startsWith('category,'), 'csv');
+    return `${r.resources.length} managed collections`;
+  });
+  await step('coupons: validate, wrong plan rejected', async () => {
+    await admin('POST', '/r/coupons', { code: 'e2e50', type: 'percent', value: 50, plans: '', maxUses: 10, perUser: 1 });
+    const plans = await call('GET', '/api/billing/plans');
+    const plan = plans.plans[0];
+    const v = await call('POST', '/api/billing/coupon', { code: 'E2E50', planId: plan.id });
+    assert(v.finalPrice === plan.price - Math.round(plan.price / 2), 'discount');
+    let bad = false;
+    try { await call('POST', '/api/billing/coupon', { code: 'NOPE', planId: plan.id }); } catch { bad = true; }
+    assert(bad, 'bad code accepted');
+    return `${plan.title} ₹${plan.price} → ₹${v.finalPrice}`;
+  });
+  await step('admin: create learner, segments, analytics, scheduled push', async () => {
+    const u = await admin('POST', '/users', { phone: '9123456780', name: 'Created By Admin', premiumDays: 3 });
+    let dup = false;
+    try { await admin('POST', '/users', { phone: '9123456780' }); } catch { dup = true; }
+    assert(dup, 'duplicate allowed');
+    const prem = await admin('GET', '/users?status=expiring');
+    assert(prem.items.some((x) => x.id === String(u.user.id)), 'expiring segment');
+    for (const a of ['funnel', 'retention', 'usage', 'revenue', 'learning', 'engagement']) await admin('GET', `/analytics/${a}`);
+    const sp = await admin('POST', '/r/scheduled', { title: 'E2E scheduled', body: 'hi', segment: 'all', sendAt: new Date(Date.now() - 1000).toISOString() });
+    await admin('POST', `/scheduled/${sp.item._id}/send-now`, {});
+    const after = await admin('GET', `/r/scheduled/${sp.item._id}`);
+    assert(after.item.status === 'sent', 'scheduled not sent');
+    const xu = await admin('GET', `/users/${u.user.id}/extra`);
+    assert(Array.isArray(xu.badges), 'extra');
+    await admin('DELETE', `/users/${u.user.id}`);
   });
   await step('admin: calls, payments, curriculum, certificates, audit, admins', async () => {
     await admin('GET', '/calls');

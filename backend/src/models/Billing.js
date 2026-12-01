@@ -6,6 +6,9 @@ const paymentSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     purpose: { type: String, enum: ['plan', 'wallet'], required: true },
     planId: String,
+    coupon: { type: mongoose.Schema.Types.ObjectId, ref: 'Coupon' },
+    couponCode: String,
+    discount: { type: Number, default: 0 }, // rupees
     amount: { type: Number, required: true }, // paise
     currency: { type: String, default: 'INR' },
     orderId: { type: String, required: true, unique: true },

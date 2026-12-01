@@ -172,7 +172,9 @@ router.post(
       }).catch(() => {});
     }
 
+    const newBadges = (await require('../services/content').checkBadges(user)).map((b) => ({ key: b.key, title: b.title, description: b.description, icon: b.icon, xpReward: b.xpReward }));
     res.json({
+      newBadges,
       score,
       passed,
       xpEarned: xp + (certificate ? 100 : 0),

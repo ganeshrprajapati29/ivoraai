@@ -94,6 +94,8 @@ router.delete(
     await Certificate.deleteMany({ user: req.user._id });
     await Notification.deleteMany({ user: req.user._id });
     await require('../models/Vocab').Vocab.deleteMany({ user: req.user._id });
+    const C = require('../models/Content');
+    await Promise.all([C.UserBadge, C.ChallengeDone, C.Ticket].map((M) => M.deleteMany({ user: req.user._id })));
     await User.deleteOne({ _id: req.user._id });
     res.json({ ok: true });
   })

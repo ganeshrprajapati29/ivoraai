@@ -74,7 +74,11 @@ const audiences = [
 ];
 
 const byId = Object.fromEntries(audiences.map((a) => [a.id, a]));
-const getAudience = (id) => byId[id] || byId.everyday;
-const publicAudiences = () => audiences.map(({ rules, ...a }) => a);
+const live = () => require('./content').cachedAudiences() || audiences;
+const getAudience = (id) => {
+  const list = live();
+  return list.find((a) => a.id === id) || byId[id] || list.find((a) => a.id === 'everyday') || byId.everyday;
+};
+const publicAudiences = () => live().filter((a) => a.active !== false).map(({ rules, ...a }) => a);
 
 module.exports = { audiences, getAudience, publicAudiences };

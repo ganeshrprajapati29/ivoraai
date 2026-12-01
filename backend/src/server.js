@@ -42,8 +42,44 @@ app.get('/api/app-config', async (req, res) => {
     limits: { freeDailyMinutes: s.limits.freeDailyMinutes, premiumDailyMinutes: s.limits.premiumDailyMinutes },
     referral: s.referral,
     tutors: require('./services/tutors').publicRoster(),
+    options: require('./services/content').onboardingOptions(),
   });
 });
+
+// Public web pages (privacy, terms, about, refund…) — written in the admin console
+const pageEsc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function miniMarkdown(md) {
+  const inline = (t) => pageEsc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  let html = '';
+  let inList = false;
+  for (const line of String(md || '').split('\n')) {
+    const l = line.trim();
+    if (/^[-*] /.test(l)) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${inline(l.slice(2))}</li>`;
+      continue;
+    }
+    if (inList) { html += '</ul>'; inList = false; }
+    if (!l) continue;
+    const h = l.match(/^(#{1,3}) (.*)$/);
+    html += h ? `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>` : `<p>${inline(l)}</p>`;
+  }
+  return html + (inList ? '</ul>' : '');
+}
+async function sendPage(slug, res, next) {
+  try {
+    const p = await require('./models/Content').Page.findOne({ slug, active: true }).lean();
+    if (!p) return next();
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${pageEsc(p.title)} · Ivora AI</title>
+<style>body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#141632;background:#fff;line-height:1.6}header{background:linear-gradient(120deg,#19C3FF,#8B1CFF);color:#fff;padding:28px 20px}header b{font-size:20px}main{max-width:760px;margin:0 auto;padding:24px 20px 60px}h1{font-size:28px;margin:.2em 0}h2{font-size:20px;margin-top:1.6em}li{margin:.3em 0}small{color:#6b7090}</style></head>
+<body><header><b>Ivora AI</b></header><main>${miniMarkdown(p.body)}<p><small>Last updated ${new Date(p.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</small></p></main></body></html>`);
+  } catch (e) {
+    next(e);
+  }
+}
+for (const slug of ['privacy', 'terms', 'about', 'refund']) app.get(`/${slug}`, (req, res, next) => sendPage(slug, res, next));
+app.get('/p/:slug', (req, res, next) => sendPage(String(req.params.slug).toLowerCase(), res, next));
 
 // Maintenance mode (switch in the admin panel)
 app.use('/api', async (req, res, next) => {
@@ -90,6 +126,7 @@ app.use('/media', express.static(UPLOAD_DIR, { maxAge: '30d', fallthrough: false
 app.use(mediaRoutes); // /api/voice/*, /api/me/photo, /certificates/:code
 
 app.use('/api/auth', authRoutes);
+app.use('/api', require('./routes/content')); // public pages/FAQ first, then signed-in content + help desk
 app.use('/api', billingRoutes);
 app.use('/api', learnRoutes);
 app.use('/api', callRoutes); // has the public /api/scenarios, so it goes before the auth-only user routes

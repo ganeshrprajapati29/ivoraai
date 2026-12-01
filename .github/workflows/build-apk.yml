@@ -1,12 +1,14 @@
 name: Build Android APK
 
-# Runs on every push to main, or manually from the Actions tab.
-# Always builds the DEMO apk (works without a server).
+# On every push to main: static check only (flutter analyze) — no APK is built.
+# APKs are built ONLY when started by hand: Actions → Build Android APK → Run workflow.
+# Builds the DEMO apk (works without a server).
 # Also builds the LIVE apk when the repo variable API_BASE_URL is set
 # (Settings → Secrets and variables → Actions → Variables → API_BASE_URL = https://your-backend.onrender.com).
 on:
   push:
     branches: [main]
+    paths: ['app/**', '.github/workflows/build-apk.yml']
   workflow_dispatch:
 
 permissions:
@@ -47,6 +49,7 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build APK (live if a server is configured, otherwise demo)
+        if: github.event_name == 'workflow_dispatch'
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
           DOMAIN: ${{ secrets.DOMAIN }}
@@ -69,12 +72,14 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk ../out/$NAME
 
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: ivora-ai-apk
           path: out/*.apk
           retention-days: 30
 
       - name: Save APKs to the apk-builds branch
+        if: github.event_name == 'workflow_dispatch'
         working-directory: .
         run: |
           mkdir -p /tmp/apk && cp out/*.apk /tmp/apk/

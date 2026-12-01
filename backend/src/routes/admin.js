@@ -17,7 +17,7 @@ const settingsMod = require('../services/settings');
 const tutorsMod = require('../services/tutors');
 const providers = require('../services/providers');
 const { levels } = require('../services/curriculum');
-const { scenarios } = require('../services/scenarios');
+const { allScenarios } = require('../services/scenarios');
 const { publicAudiences } = require('../services/audiences');
 const cache = require('../cache');
 
@@ -227,6 +227,13 @@ router.get(
     if (status === 'blocked') f.blocked = true;
     if (status === 'inactive') f.lastSeenAt = { $lt: new Date(Date.now() - 7 * 86400000) };
     if (status === 'not_onboarded') f.onboarded = { $ne: true };
+    if (status === 'new7') f.createdAt = { $gte: new Date(Date.now() - 7 * 86400000) };
+    if (status === 'active7') f.lastSeenAt = { $gte: new Date(Date.now() - 7 * 86400000) };
+    if (status === 'expiring') Object.assign(f, { plan: 'premium', premiumUntil: { $gt: new Date(), $lt: new Date(Date.now() + 7 * 86400000) } });
+    if (status === 'wallet') f.walletBalance = { $gt: 0 };
+    if (status === 'streak7') f.streak = { $gte: 7 };
+    if (status === 'no_push') f['fcmTokens.0'] = { $exists: false };
+    if (req.query.city) f.city = new RegExp(`^${esc(req.query.city)}$`, 'i');
     const sortObj = { [sort.replace('-', '')]: sort.startsWith('-') ? -1 : 1 };
     const [items, total] = await Promise.all([
       User.find(f).sort(sortObj).skip((page - 1) * limit).limit(limit),
@@ -385,6 +392,7 @@ router.delete(
       LessonProgress.deleteMany({ user: u._id }),
       Vocab.deleteMany({ user: u._id }),
       notifyMod.Notification.deleteMany({ user: u._id }),
+      ...['UserBadge', 'ChallengeDone', 'Ticket'].map((m) => require('../models/Content')[m].deleteMany({ user: u._id })),
     ]);
     await User.deleteOne({ _id: u._id });
     await audit(req, req.admin, 'user.delete', u._id, { phone: u.phone, name: u.name });
@@ -576,6 +584,44 @@ function segmentFilter(segment, city) {
       return {};
   }
 }
+// Creates a Broadcast and sends it (in-app + push) in the background. Also used by scheduled pushes.
+async function sendBroadcast({ title, body = '', link = '', segment = 'all', city, createdBy }) {
+  const b = await Broadcast.create({ title, body, link, segment, city, createdBy });
+  (async () => {
+    try {
+      b.status = 'sending';
+      await b.save();
+      const f = segmentFilter(segment, city);
+      const cursor = User.find(f).select('_id fcmTokens notify').lean().cursor();
+      let n = 0;
+      let tokens = [];
+      let docs = [];
+      const flush = async () => {
+        if (docs.length) await notifyMod.Notification.insertMany(docs);
+        const r = await notifyMod.pushToTokens(tokens, { title, body, link, type: 'info' });
+        b.pushSent += r.sent;
+        b.pushFailed += r.failed;
+        tokens = [];
+        docs = [];
+      };
+      for await (const u of cursor) {
+        n++;
+        docs.push({ user: u._id, type: 'info', title, body, link });
+        if (u.notify !== false) tokens.push(...(u.fcmTokens || []));
+        if (docs.length >= 500) await flush();
+      }
+      await flush();
+      b.recipients = n;
+      b.status = 'done';
+      await b.save();
+    } catch (e) {
+      b.status = 'failed';
+      b.error = e.message;
+      await b.save().catch(() => {});
+    }
+  })();
+  return b;
+}
 router.post(
   '/broadcast/preview',
   need('editor'),
@@ -593,43 +639,9 @@ router.post(
     const body = String(req.body?.body || '').trim().slice(0, 300);
     if (!title) throw fail(400, 'Title is required');
     const segment = String(req.body?.segment || 'all');
-    const b = await Broadcast.create({ title, body, link: String(req.body?.link || ''), segment, city: req.body?.city, createdBy: req.admin.email });
+    const b = await sendBroadcast({ title, body, link: String(req.body?.link || ''), segment, city: req.body?.city, createdBy: req.admin.email });
     await audit(req, req.admin, 'broadcast', b._id, { title, segment });
     res.json({ ok: true, broadcast: b });
-    // Send in the background
-    (async () => {
-      try {
-        b.status = 'sending';
-        await b.save();
-        const f = segmentFilter(segment, req.body?.city);
-        const cursor = User.find(f).select('_id fcmTokens notify').lean().cursor();
-        let n = 0;
-        let tokens = [];
-        let docs = [];
-        const flush = async () => {
-          if (docs.length) await notifyMod.Notification.insertMany(docs);
-          const r = await notifyMod.pushToTokens(tokens, { title, body, link: b.link, type: 'info' });
-          b.pushSent += r.sent;
-          b.pushFailed += r.failed;
-          tokens = [];
-          docs = [];
-        };
-        for await (const u of cursor) {
-          n++;
-          docs.push({ user: u._id, type: 'info', title, body, link: b.link });
-          if (u.notify !== false) tokens.push(...(u.fcmTokens || []));
-          if (docs.length >= 500) await flush();
-        }
-        await flush();
-        b.recipients = n;
-        b.status = 'done';
-        await b.save();
-      } catch (e) {
-        b.status = 'failed';
-        b.error = e.message;
-        await b.save().catch(() => {});
-      }
-    })();
   })
 );
 router.get(
@@ -646,7 +658,7 @@ router.get(
       settings: s,
       defaults: settingsMod.defaults(),
       tutors: tutorsMod.allTutors().map(({ style, ...t }) => ({ ...t, style })),
-      scenarios: scenarios.map(({ brief, ...x }) => x),
+      scenarios: allScenarios().map(({ brief, ...x }) => x),
       audiences: publicAudiences(),
       env: envStatus(),
     });
@@ -822,9 +834,12 @@ router.get(
 );
 
 // Errors as JSON
+require('./adminExtra')(router, { need, audit, fail, esc, segmentFilter, sendBroadcast });
+
 router.use((err, req, res, next) => {
   if (!err.expose) console.error('[admin]', err);
   res.status(err.status || 500).json({ error: err.expose ? err.message : 'Something went wrong' });
 });
 
 module.exports = router;
+module.exports.sendBroadcast = sendBroadcast;

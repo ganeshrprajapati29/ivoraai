@@ -4,7 +4,7 @@ const { requireAuth } = require('../middleware/auth');
 const { asyncH, istDay, previousDay } = require('../utils');
 const { config } = require('../config');
 const CallSession = require('../models/CallSession');
-const { scenarios, getScenario } = require('../services/scenarios');
+const { allScenarios, getScenario } = require('../services/scenarios');
 const { createRealtimeClientSecret, analyseTranscript, suggestReplies } = require('../services/openai');
 const { lessonIndex } = require('../services/curriculum');
 const { getLessonContent } = require('../services/lessonContent');
@@ -23,7 +23,7 @@ const router = express.Router();
 
 // GET /api/scenarios (public list)
 router.get('/scenarios', (req, res) => {
-  res.json({ scenarios: scenarios.map(({ brief, ...s }) => s) });
+  res.json({ scenarios: allScenarios().map(({ brief, ...s }) => s) });
 });
 
 // GET /api/voice/audiences (public) — the Voice Chat modes (Kids, Ghar, Students, Office, Everyday)
@@ -61,6 +61,9 @@ router.post(
         : onboarding
           ? { id: 'onboarding', title: 'Welcome call', emoji: '👋', brief: '' }
           : getScenario(req.body?.scenarioId);
+    if (scenario.premium && !user.isPremium()) {
+      return res.status(402).json({ error: 'This role-play is for Premium members. Upgrade to unlock it.', code: 'PREMIUM_REQUIRED' });
+    }
     const tutor = getTutor(req.body?.tutorId || user.tutorId);
     // The welcome call is free and doesn't use daily minutes
     const limits = settingsNow().limits;
@@ -117,6 +120,7 @@ router.post(
       mode,
       tutorId: tutor.id,
       audience: audience?.id,
+      avatarProvider,
       allowedSeconds,
     });
     if (avatarProvider === 'did') {
@@ -266,7 +270,8 @@ router.post(
     await user.save();
     if (spokeTurns > 0) require('../services/referral').rewardInviterIfDue(user).catch((e) => console.warn('[referral]', e.message));
 
-    res.json({ call: serialise(call), user: user.toPublic(), confidence: await confidenceFor(user).catch(() => null) });
+    const newBadges = await require('../services/content').checkBadges(user);
+    res.json({ call: serialise(call), user: user.toPublic(), confidence: await confidenceFor(user).catch(() => null), newBadges: newBadges.map(badgeOut) });
   })
 );
 
@@ -346,5 +351,7 @@ function serialise(call) {
     transcript: call.transcript,
   };
 }
+
+const badgeOut = (b) => ({ key: b.key, title: b.title, description: b.description, icon: b.icon, xpReward: b.xpReward });
 
 module.exports = router;

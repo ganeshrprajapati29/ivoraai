@@ -48,6 +48,22 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     wallet: '<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>',
     send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+    chart: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+    chev: '<path d="m9 6 6 6-6 6"/>',
+    theater: '<path d="M2 10s2-6 10-6 10 6 10 6-2 8-10 8S2 10 2 10z"/><path d="M8 10h.01M16 10h.01M9 14s1 1 3 1 3-1 3-1"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+    megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>',
+    help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    clock2: '',
     flame: '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-5 5-5 8-1-1-2-2-2-4-2 2-2 5-2 8 0 4 3 7 7 7z"/>',
   };
   const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
@@ -161,42 +177,165 @@
   }
 
   // ---------- Shell ----------
-  const PAGES = [
-    { id: 'dashboard', label: 'Dashboard', icon: 'dash', group: 'Overview', title: 'Dashboard', sub: 'How Ivora is doing today' },
-    { id: 'users', label: 'Learners', icon: 'users', group: 'Overview', title: 'Learners', sub: 'Everyone using the app' },
-    { id: 'calls', label: 'Calls & chats', icon: 'phone', group: 'Overview', title: 'Calls & voice chats', sub: 'Every practice session with transcripts and scores' },
-    { id: 'payments', label: 'Payments', icon: 'money', group: 'Overview', title: 'Payments & wallet', sub: 'Razorpay orders and wallet ledger', role: 'support' },
-    { id: 'learning', label: 'Lessons & quizzes', icon: 'book', group: 'Content', title: 'Lessons & quizzes', sub: 'Course map, completion and AI-generated content' },
-    { id: 'certificates', label: 'Certificates', icon: 'award', group: 'Content', title: 'Certificates', sub: 'Issued certificates — verify, revoke or restore' },
-    { id: 'notifications', label: 'Notifications', icon: 'bell', group: 'Content', title: 'Notifications', sub: 'Send push + in-app messages to any group' },
-    { id: 'tutors', label: 'Tutors & AI', icon: 'bot', group: 'Configure', title: 'Tutors & AI', sub: 'Faces (Simli / D-ID), voices, accent and models' },
-    { id: 'plans', label: 'Plans & limits', icon: 'tag', group: 'Configure', title: 'Plans, limits & rewards', sub: 'Pricing, free minutes, wallet top-ups and referral bonuses' },
-    { id: 'settings', label: 'App settings', icon: 'gear', group: 'Configure', title: 'App settings', sub: 'Maintenance, announcements, features and links' },
-    { id: 'firebase', label: 'Firebase & push', icon: 'flame', group: 'Configure', title: 'Firebase & push', sub: 'Push notifications with one JSON file' },
-    { id: 'system', label: 'System health', icon: 'pulse', group: 'System', title: 'System health', sub: 'API keys, providers and server status' },
-    { id: 'admins', label: 'Admins', icon: 'shield', group: 'System', title: 'Admins & roles', sub: 'Who can access this console', role: 'owner' },
-    { id: 'audit', label: 'Audit log', icon: 'list', group: 'System', title: 'Audit log', sub: 'Every change made in the console', role: 'admin' },
+  // Sidebar: groups → menus → submenus. Each leaf is a route (#/path?query). `v` = view, `a` = args for the view.
+  const R = (name) => ({ v: 'resource', a: [name] });
+  const NAV = [
+    { group: 'Overview', items: [
+      { id: 'dashboard', label: 'Dashboard', icon: 'dash', sub: 'How Ivora is doing today' },
+      { label: 'Analytics', icon: 'chart', children: [
+        { id: 'analytics/funnel', label: 'Signup funnel', v: 'anFunnel', sub: 'From install to paid — where learners drop off' },
+        { id: 'analytics/retention', label: 'Retention', v: 'anRetention', sub: 'Weekly cohorts, DAU / WAU / MAU' },
+        { id: 'analytics/usage', label: 'Usage & AI cost', v: 'anUsage', sub: 'Calls, minutes, peak hours and estimated AI spend' },
+        { id: 'analytics/revenue', label: 'Revenue', v: 'anRevenue', sub: 'Sales, plans, conversion and coupons', role: 'support' },
+        { id: 'analytics/learning', label: 'Learning', v: 'anLearning', sub: 'Lesson completion, levels, goals, languages, cities' },
+        { id: 'analytics/engagement', label: 'Engagement', v: 'anEngagement', sub: 'Streaks, top learners, referrers, badges, notifications' },
+      ] },
+    ] },
+    { group: 'Learners', items: [
+      { label: 'Learners', icon: 'users', children: [
+        { id: 'users', label: 'All learners', sub: 'Everyone using the app — search, filter, edit' },
+        { id: 'users?status=new7', label: 'New this week', v: 'users', a: [{ status: 'new7' }], sub: 'Joined in the last 7 days' },
+        { id: 'users?status=active7', label: 'Active this week', v: 'users', a: [{ status: 'active7' }], sub: 'Opened the app in the last 7 days' },
+        { id: 'users?plan=premium', label: 'Premium', v: 'users', a: [{ plan: 'premium' }], sub: 'Paying members' },
+        { id: 'users?status=expiring', label: 'Premium expiring', v: 'users', a: [{ status: 'expiring' }], sub: 'Premium ends within 7 days — good time for an offer' },
+        { id: 'users?plan=free', label: 'Free', v: 'users', a: [{ plan: 'free' }], sub: 'Not paying yet' },
+        { id: 'users?status=inactive', label: 'Inactive 7d+', v: 'users', a: [{ status: 'inactive' }], sub: 'Bring them back with a message' },
+        { id: 'users?status=not_onboarded', label: 'Not onboarded', v: 'users', a: [{ status: 'not_onboarded' }], sub: 'Signed up but didn\'t finish setup' },
+        { id: 'users?status=streak7', label: 'Streak 7+', v: 'users', a: [{ status: 'streak7' }], sub: 'Your most loyal learners' },
+        { id: 'users?status=wallet', label: 'Wallet balance', v: 'users', a: [{ status: 'wallet' }], sub: 'Learners with money in their wallet' },
+        { id: 'users?status=no_push', label: 'No push device', v: 'users', a: [{ status: 'no_push' }], sub: 'Can\'t receive push notifications' },
+        { id: 'users?status=blocked', label: 'Blocked', v: 'users', a: [{ status: 'blocked' }], sub: 'Cannot use the app' },
+      ] },
+      { label: 'Learner activity', icon: 'pulse', children: [
+        { id: 'r/vocab', label: 'Saved words', ...R('vocab') },
+        { id: 'r/progress', label: 'Lesson progress', ...R('progress') },
+        { id: 'r/user-badges', label: 'Badges earned', ...R('user-badges') },
+        { id: 'r/challenge-done', label: 'Challenge completions', ...R('challenge-done') },
+      ] },
+    ] },
+    { group: 'Practice', items: [
+      { label: 'Calls & chats', icon: 'phone', children: [
+        { id: 'calls', label: 'All sessions', sub: 'Every practice session with transcripts and scores' },
+        { id: 'calls?mode=talk', label: 'Video talks', v: 'calls', a: [{ mode: 'talk' }], sub: 'Free talk on video' },
+        { id: 'calls?mode=voice', label: 'Voice chats', v: 'calls', a: [{ mode: 'voice' }], sub: 'Audio-only voice chats' },
+        { id: 'calls?mode=lesson', label: 'Lesson calls', v: 'calls', a: [{ mode: 'lesson' }], sub: 'Video lessons with a tutor' },
+        { id: 'calls?mode=help', label: 'Ask a doubt', v: 'calls', a: [{ mode: 'help' }], sub: 'Quick doubt calls' },
+        { id: 'calls?mode=onboarding', label: 'Welcome calls', v: 'calls', a: [{ mode: 'onboarding' }], sub: 'First call after signup' },
+      ] },
+      { id: 'r/scenarios', label: 'Role-play scenarios', icon: 'theater', ...R('scenarios') },
+      { id: 'r/audiences', label: 'Voice chat modes', icon: 'mic', ...R('audiences') },
+      { id: 'tutors', label: 'Tutors & AI', icon: 'bot', sub: 'Faces (Simli / D-ID), voices, accent and models' },
+    ] },
+    { group: 'Learning', items: [
+      { id: 'learning', label: 'Course & lessons', icon: 'book', sub: 'Course map, completion and AI-generated content' },
+      { id: 'certificates', label: 'Certificates', icon: 'award', sub: 'Issued certificates — verify, revoke or restore' },
+      { label: 'Daily content', icon: 'sun', children: [
+        { id: 'r/words', label: 'Word of the day', ...R('words') },
+        { id: 'r/challenges', label: 'Daily challenges', ...R('challenges') },
+      ] },
+      { id: 'r/options', label: 'Onboarding choices', icon: 'list', ...R('options') },
+    ] },
+    { group: 'Gamification', items: [
+      { id: 'r/badges', label: 'Badges', icon: 'trophy', ...R('badges') },
+      { id: 'analytics/engagement', label: 'Leaders & streaks', icon: 'fire', v: 'anEngagement', sub: 'Top XP, streaks and referrers' },
+      { id: 'plans?tab=referral', label: 'Invite rewards', icon: 'gift', v: 'plans', sub: 'Referral bonuses (in Plans & limits)' },
+    ] },
+    { group: 'Engagement', items: [
+      { label: 'Notifications', icon: 'bell', children: [
+        { id: 'notifications', label: 'Send now', sub: 'Push + in-app message to any group' },
+        { id: 'r/scheduled', label: 'Scheduled', ...R('scheduled') },
+        { id: 'r/templates', label: 'Templates', ...R('templates') },
+        { id: 'r/broadcasts', label: 'History', ...R('broadcasts') },
+        { id: 'r/notifications', label: 'In-app inbox log', ...R('notifications') },
+      ] },
+      { id: 'r/banners', label: 'Home banners', icon: 'image', ...R('banners') },
+      { id: 'settings?tab=announce', label: 'Announcement', icon: 'megaphone', v: 'settings', sub: 'Banner text on Home (in App settings)' },
+    ] },
+    { group: 'Money', role: 'support', items: [
+      { label: 'Payments', icon: 'money', children: [
+        { id: 'payments', label: 'Orders', sub: 'Razorpay orders' },
+        { id: 'payments?tab=wallet', label: 'Wallet transactions', v: 'payments', a: ['wallet'], sub: 'Wallet ledger' },
+        { id: 'r/wallet-ledger', label: 'Wallet ledger (table)', ...R('wallet-ledger') },
+      ] },
+      { label: 'Coupons', icon: 'tag', children: [
+        { id: 'r/coupons', label: 'Coupon codes', ...R('coupons') },
+        { id: 'r/coupon-uses', label: 'Redemptions', ...R('coupon-uses') },
+      ] },
+      { id: 'plans', label: 'Plans & limits', icon: 'star', sub: 'Pricing, free minutes, wallet top-ups and referral bonuses' },
+    ] },
+    { group: 'Support', items: [
+      { label: 'Help desk', icon: 'inbox', badge: 'tickets', children: [
+        { id: 'tickets', label: 'All tickets', v: 'tickets', a: [''], sub: 'Questions and problems from learners' },
+        { id: 'tickets?status=open', label: 'Open', v: 'tickets', a: ['open'], sub: 'Waiting for our reply' },
+        { id: 'tickets?status=pending', label: 'Pending', v: 'tickets', a: ['pending'], sub: 'We replied — waiting for the learner' },
+        { id: 'tickets?status=resolved', label: 'Resolved', v: 'tickets', a: ['resolved'], sub: 'Solved' },
+        { id: 'tickets?status=closed', label: 'Closed', v: 'tickets', a: ['closed'], sub: 'Closed tickets' },
+      ] },
+      { id: 'r/faq', label: 'FAQ', icon: 'help', ...R('faq') },
+      { id: 'r/pages', label: 'Pages (privacy, terms…)', icon: 'file', ...R('pages') },
+    ] },
+    { group: 'Configure', items: [
+      { label: 'App settings', icon: 'gear', children: [
+        { id: 'settings', label: 'General', sub: 'Maintenance, announcements, links' },
+        { id: 'settings?tab=features', label: 'Features on/off', v: 'settings', sub: 'Switch any part of the app on or off' },
+        { id: 'settings?tab=reminders', label: 'Reminders', v: 'settings', sub: 'Daily practice reminders' },
+      ] },
+      { id: 'firebase', label: 'Firebase & push', icon: 'flame', sub: 'Push notifications with one JSON file' },
+    ] },
+    { group: 'System', items: [
+      { id: 'system', label: 'System health', icon: 'pulse', sub: 'API keys, providers and server status' },
+      { id: 'admins', label: 'Admins & roles', icon: 'shield', role: 'owner', sub: 'Who can access this console' },
+      { label: 'Audit', icon: 'list', role: 'admin', children: [
+        { id: 'audit', label: 'Audit log', sub: 'Every change made in the console' },
+        { id: 'r/audit', label: 'Search & export', ...R('audit') },
+      ] },
+      { id: 'export', label: 'Data export', icon: 'download', role: 'admin', v: 'exportAll', sub: 'Download any collection as CSV' },
+    ] },
   ];
+  let RES = {}; // resource schemas from the server
+  const leaves = () => NAV.flatMap((g) => g.items.flatMap((it) => (it.children ? it.children.map((c) => ({ ...c, group: g.group, parent: it, role: c.role || it.role || g.role })) : [{ ...it, group: g.group, role: it.role || g.role }])));
+  const leafTitle = (l) => (l.v === 'resource' && RES[l.a[0]] ? RES[l.a[0]].label : l.label);
+  const leafSub = (l) => l.sub || (l.v === 'resource' && RES[l.a[0]] ? (RES[l.a[0]].ro ? 'View, search, export' : 'Add, edit, switch on/off, delete') : '');
+  let openGroups = {};
+  try { openGroups = JSON.parse(localStorage.getItem('ivora_nav') || '{}'); } catch {}
   function shell() {
-    let group = '';
-    const nav = PAGES.filter((p) => !p.role || can(p.role)).map((p) => {
-      const g = p.group !== group ? `<div class="navlabel">${p.group}</div>` : '';
-      group = p.group;
-      return `${g}<a class="nav" data-nav="${p.id}" href="#/${p.id}">${ic(p.icon)}<span>${p.label}</span></a>`;
+    const visible = (x) => !x.role || can(x.role);
+    const navHtml = NAV.filter(visible).map((g) => {
+      const items = g.items.filter(visible).map((it) => {
+        if (!it.children) return `<a class="nav" data-nav="${it.id}" href="#/${it.id}">${ic(it.icon)}<span>${esc(it.label)}</span></a>`;
+        const kids = it.children.filter(visible);
+        const key = it.label;
+        return `<div class="navgroup ${openGroups[key] ? 'open' : ''}" data-key="${esc(key)}"><button class="nav parent" type="button">${ic(it.icon)}<span>${esc(it.label)}</span>${it.badge ? `<em class="nbadge" data-badge="${it.badge}"></em>` : ''}<i class="chev">${ic('chev')}</i></button>
+          <div class="subnav">${kids.map((c) => `<a class="nav sub" data-nav="${c.id}" href="#/${c.id}"><span>${esc(c.label)}</span></a>`).join('')}</div></div>`;
+      }).join('');
+      return items ? `<div class="navlabel">${g.group}</div>${items}` : '';
     }).join('');
     $('#root').innerHTML = `<div class="layout">
       <aside class="side" id="side">
         <div class="brand"><img src="logo.webp" alt=""><div><b>IVORA AI</b><span>Admin console</span></div></div>
-        ${nav}
+        <div class="navsearch"><input id="navq" placeholder="Jump to…  ( / )"></div>
+        <nav id="navlist">${navHtml}</nav>
         <div class="spacer"></div>
         <div class="me"><div class="av">${initials(me.name || me.email)}</div><div class="who">${esc(me.name || me.email)}<small>${esc(me.role)}</small></div>
           <button class="btn sm" id="pwBtn" title="Change password" style="background:transparent;border-color:rgba(255,255,255,.15);color:#fff">${ic('gear')}</button>
           <button class="btn sm" id="outBtn" title="Sign out" style="background:transparent;border-color:rgba(255,255,255,.15);color:#fff">${ic('logout')}</button></div>
       </aside>
       <div class="main">
-        <div class="top"><button class="btn sm burger" id="burger">${ic('menu')}</button><div class="title"><h1 id="pt"></h1><p id="ps"></p></div><div id="pa" class="row"></div></div>
+        <div class="top"><button class="btn sm burger" id="burger">${ic('menu')}</button><div class="title"><div class="crumbs" id="pc"></div><h1 id="pt"></h1><p id="ps"></p></div><div id="pa" class="row"></div></div>
         <div class="content" id="page"></div>
       </div></div>`;
+    $$('.navgroup > .parent').forEach((b) => (b.onclick = () => {
+      const g = b.parentElement; g.classList.toggle('open');
+      openGroups[g.dataset.key] = g.classList.contains('open');
+      try { localStorage.setItem('ivora_nav', JSON.stringify(openGroups)); } catch {}
+    }));
+    $('#navq').oninput = (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      $$('#navlist .nav:not(.parent)').forEach((n) => (n.style.display = !q || n.textContent.toLowerCase().includes(q) ? '' : 'none'));
+      $$('#navlist .navgroup').forEach((g) => { if (q) g.classList.add('open'); else g.classList.toggle('open', !!openGroups[g.dataset.key]); });
+    };
+    $('#navq').onkeydown = (e) => { if (e.key === 'Enter') { const n = $$('#navlist a.nav').find((x) => x.style.display !== 'none'); if (n) { location.hash = n.getAttribute('href'); e.target.value = ''; e.target.oninput({ target: e.target }); } } };
+    document.addEventListener('keydown', (e) => { if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); $('#navq')?.focus(); } });
     $('#outBtn').onclick = logout;
     $('#burger').onclick = () => $('#side').classList.toggle('open');
     $('#pwBtn').onclick = async () => {
@@ -206,17 +345,37 @@
       ]);
       if (v) await run(null, () => api('/me/password', { body: v }), 'Password changed — please sign in again').then(() => setTimeout(logout, 1200));
     };
+    refreshCounters();
+  }
+  async function refreshCounters() {
+    try {
+      const c = await api('/counters');
+      $$('[data-badge="tickets"]').forEach((b) => { b.textContent = c.tickets || ''; b.style.display = c.tickets ? '' : 'none'; });
+    } catch {}
   }
   const charts = [];
+  let current = null;
   function route() {
-    const id = (location.hash.replace('#/', '').split('?')[0] || 'dashboard');
-    const p = PAGES.find((x) => x.id === id && (!x.role || can(x.role))) || PAGES[0];
-    $$('.nav').forEach((n) => n.classList.toggle('active', n.dataset.nav === p.id));
-    $('#pt').textContent = p.title; $('#ps').textContent = p.sub; $('#pa').innerHTML = '';
+    const hash = location.hash.replace(/^#\//, '') || 'dashboard';
+    const [path, qs] = hash.split('?');
+    const all = leaves().filter((l) => !l.role || can(l.role));
+    const leaf = all.find((l) => l.id === hash) || all.find((l) => l.id === path) || all[0];
+    current = { leaf, query: Object.fromEntries(new URLSearchParams(qs || '')) };
+    $$('.nav').forEach((n) => n.classList.toggle('active', n.dataset.nav === leaf.id));
+    const grp = $(`.nav[data-nav="${CSS.escape(leaf.id)}"]`)?.closest('.navgroup');
+    if (grp) grp.classList.add('open');
+    $('#pc').innerHTML = `${esc(leaf.group)}${leaf.parent ? ` <span>›</span> ${esc(leaf.parent.label)}` : ''}`;
+    $('#pt').textContent = leafTitle(leaf); $('#ps').textContent = leafSub(leaf); $('#pa').innerHTML = '';
     $('#side')?.classList.remove('open');
     charts.splice(0).forEach((c) => c.destroy());
     $('#page').innerHTML = '<div class="loading"><span class="spinner"></span></div>';
-    (VIEWS[p.id] || VIEWS.dashboard)().catch((e) => ($('#page').innerHTML = `<div class="banner bad">${esc(e.message)}</div>`));
+    const view = VIEWS[leaf.v || leaf.id] || VIEWS.dashboard;
+    Promise.resolve(view(...(leaf.a || [])))
+      .then(() => {
+        const t = current.query.tab && $('#sec-' + current.query.tab);
+        if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1600); }
+      })
+      .catch((e) => ($('#page').innerHTML = `<div class="banner bad">${esc(e.message)}</div>`));
   }
   window.addEventListener('hashchange', () => me && route());
 
@@ -276,8 +435,23 @@
 
   // Users
   const uState = { q: '', plan: '', level: '', status: '', page: 1, sort: '-createdAt' };
-  VIEWS.users = async () => {
-    $('#pa').innerHTML = can('admin') ? `<a class="btn" href="${API}/users/export.csv" id="exp">${ic('download')} Export CSV</a>` : '';
+  VIEWS.users = async (preset) => {
+    if (preset !== undefined || !VIEWS.users.kept) Object.assign(uState, { q: '', plan: '', level: '', status: '', page: 1, sort: '-createdAt' }, preset || {});
+    VIEWS.users.kept = false;
+    $('#pa').innerHTML = `<button class="btn primary" id="addU">${ic('plus')} Add learner</button>` + (can('admin') ? `<a class="btn" href="${API}/users/export.csv" id="exp">${ic('download')} Export CSV</a>` : '');
+    $('#addU').onclick = async () => {
+      const v = await promptBox('Add a learner', [
+        { name: 'phone', label: 'Mobile number', placeholder: '98765 43210', hint: 'Indian number; they sign in with WhatsApp OTP on this number' },
+        { name: 'name', label: 'Name' },
+        { name: 'city', label: 'City' },
+        { name: 'level', label: 'Level', type: 'select', value: 'beginner', options: [['beginner', 'Beginner'], ['elementary', 'Elementary'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']] },
+        { name: 'premiumDays', label: 'Give Premium (days, 0 = none)', type: 'number', value: 0 },
+        { name: 'adminNote', label: 'Private note', type: 'textarea' },
+      ], 'Add learner');
+      if (!v) return;
+      const r = await run(null, () => api('/users', { body: v }), 'Learner added');
+      if (r) { loadUsers(); openUser(r.user.id); }
+    };
     if ($('#exp')) $('#exp').onclick = async (e) => {
       e.preventDefault();
       const res = await fetch(`${API}/users/export.csv`, { headers: { Authorization: 'Bearer ' + token } });
@@ -289,7 +463,7 @@
         <div class="grow" style="position:relative"><input class="input" id="uq" placeholder="Search name, phone, city or invite code" value="${esc(uState.q)}" style="padding-left:36px"><span style="position:absolute;left:11px;top:10px;width:16px;color:#9a9db5">${ic('search')}</span></div>
         <select class="input" id="up" style="width:auto"><option value="">All plans</option><option value="premium">Premium</option><option value="free">Free</option></select>
         <select class="input" id="ul" style="width:auto"><option value="">All levels</option><option>beginner</option><option>elementary</option><option>intermediate</option><option>advanced</option></select>
-        <select class="input" id="us" style="width:auto"><option value="">Any status</option><option value="inactive">Inactive 7d+</option><option value="not_onboarded">Not onboarded</option><option value="blocked">Blocked</option></select>
+        <select class="input" id="us" style="width:auto"><option value="">Any status</option><option value="new7">New this week</option><option value="active7">Active this week</option><option value="expiring">Premium expiring</option><option value="inactive">Inactive 7d+</option><option value="not_onboarded">Not onboarded</option><option value="streak7">Streak 7+</option><option value="wallet">Has wallet money</option><option value="no_push">No push device</option><option value="blocked">Blocked</option></select>
         <select class="input" id="uo" style="width:auto"><option value="-createdAt">Newest</option><option value="-lastSeenAt">Recently active</option><option value="-xp">Most XP</option><option value="-streak">Longest streak</option><option value="-totalSeconds">Most practice</option></select>
       </div><div id="ut"><div class="loading"><span class="spinner"></span></div></div></div>`;
     $('#up').value = uState.plan; $('#ul').value = uState.level; $('#us').value = uState.status; $('#uo').value = uState.sort;
@@ -313,15 +487,17 @@
 
   async function openUser(id, tab = 'calls') {
     openDrawer('<div class="loading"><span class="spinner"></span></div>');
-    const d = await api('/users/' + id).catch((e) => { toast(e.message, true); closeDrawer(); });
+    const [d, x] = await Promise.all([api('/users/' + id).catch((e) => { toast(e.message, true); closeDrawer(); }), api(`/users/${id}/extra`).catch(() => null)]);
     if (!d) return;
     const u = d.user;
-    const tabs = { calls: 'Calls', payments: 'Payments', wallet: 'Wallet', certificates: 'Certificates', notifications: 'Inbox' };
+    const tabs = { calls: 'Calls', payments: 'Payments', wallet: 'Wallet', certificates: 'Certificates', badges: 'Badges', support: 'Help desk', notifications: 'Inbox' };
     const tabBody = {
       calls: d.calls.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>Type</th><th>Topic</th><th>Tutor</th><th>Length</th><th>Score</th></tr></thead><tbody>${d.calls.map((c) => `<tr data-call="${c._id}"><td>${fmtD(c.createdAt)}</td><td>${esc(c.mode)}${c.audience ? ' · ' + esc(c.audience) : ''}</td><td>${esc(c.scenarioId)}</td><td>${esc(c.tutorId || '')}</td><td>${mins(c.durationSeconds)}</td><td>${c.feedback?.overallScore ?? '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="faint">No calls yet.</p>',
       payments: d.payments.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>For</th><th>Amount</th><th>Status</th></tr></thead><tbody>${d.payments.map((p) => `<tr><td>${fmtD(p.createdAt)}</td><td>${esc(p.purpose)} ${esc(p.planId || '')}</td><td>${fmtR(p.amount / 100)}</td><td>${pill(p.status)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="faint">No payments.</p>',
       wallet: d.txns.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>What</th><th>Amount</th><th>Balance</th></tr></thead><tbody>${d.txns.map((t) => `<tr><td>${fmtD(t.createdAt)}</td><td class="wrap">${esc(t.title)}</td><td style="color:${t.type === 'credit' ? 'var(--green)' : 'var(--red)'}">${t.type === 'credit' ? '+' : '−'}${fmtR(t.amount / 100)}</td><td>${fmtR(t.balanceAfter / 100)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="faint">No wallet activity.</p>',
       certificates: d.certificates.length ? d.certificates.map((c) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="grow"><b>${esc(c.title)}</b> <span class="muted small">${esc(c.levelTitle || '')} · ${fmtDay(c.issuedAt)} · ${c.averageScore}%</span></span>${c.revoked ? pill('revoked') : ''}<code>${esc(c.code)}</code></div>`).join('') : '<p class="faint">No certificates yet.</p>',
+      badges: x ? `<p class="muted small">${fmtN(x.words)} words saved · ${fmtN(x.challenges)} daily challenges done${x.coupons.length ? ' · coupons: ' + x.coupons.map((c) => esc(c.coupon?.code || '')).join(', ') : ''}</p>${x.badges.length ? `<div class="row">${x.badges.map((b) => `<span class="pill vio">🏅 ${esc(b.key)}</span>`).join('')}</div>` : '<p class="faint">No badges yet.</p>'}` : '<p class="faint">—</p>',
+      support: x && x.tickets.length ? x.tickets.map((t) => `<div class="row" data-tk="${t._id}" style="padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer"><span class="grow"><b>${esc(t.subject)}</b> <span class="faint small">${ago(t.updatedAt)}</span></span>${pill(t.status)}</div>`).join('') : '<p class="faint">No help requests.</p>',
       notifications: d.notifications.length ? d.notifications.map((n) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(n.title)}</b> <span class="faint small">${fmtD(n.createdAt)}</span><div class="muted">${esc(n.body)}</div></div>`).join('') : '<p class="faint">Inbox is empty.</p>',
     };
     openDrawer(`<header><div class="user-cell grow"><div class="av" style="width:44px;height:44px">${initials(u.name)}</div><div><h2>${esc(u.name || 'Learner')}</h2><span class="muted">+${esc(u.phone)} · joined ${fmtDay(u.createdAt)}</span></div></div><button class="btn sm" id="dx">${ic('x')}</button></header>
@@ -355,6 +531,7 @@
     $('#dx').onclick = closeDrawer;
     $$('.tab', $('#drawer')).forEach((t) => (t.onclick = () => openUser(id, t.dataset.tab)));
     $$('[data-call]', $('#drawer')).forEach((r) => (r.onclick = () => openCall(r.dataset.call)));
+    $$('[data-tk]', $('#drawer')).forEach((r) => (r.onclick = () => openTicket(r.dataset.tk)));
     $('#saveNote').onclick = (e) => run(e.target, () => api('/users/' + id, { method: 'PATCH', body: { adminNote: $('#note').value } }), 'Note saved');
     const refresh = () => { openUser(id, tab); if ($('#ut')) loadUsers(); };
     $$('[data-act]', $('#drawer')).forEach((b) => (b.onclick = async () => {
@@ -404,7 +581,8 @@
 
   // Calls
   const cState = { mode: '', tutor: '', page: 1 };
-  VIEWS.calls = async () => {
+  VIEWS.calls = async (preset) => {
+    Object.assign(cState, { mode: '', tutor: '', page: 1 }, preset || {});
     $('#page').innerHTML = `<div class="card"><div class="row" style="margin-bottom:14px">
       <select class="input" id="cm" style="width:auto"><option value="">All types</option><option value="talk">Video talk</option><option value="lesson">Video lesson</option><option value="voice">Voice chat</option><option value="help">Ask a doubt</option><option value="onboarding">Welcome call</option></select>
       <select class="input" id="ct" style="width:auto"><option value="">All tutors</option><option>ivora</option><option>meera</option><option>arjun</option><option>kabir</option></select>
@@ -516,16 +694,17 @@
 
   // Notifications
   VIEWS.notifications = async () => {
-    const [h, fb] = await Promise.all([api('/broadcasts'), api('/firebase')]);
+    const [h, fb, tp] = await Promise.all([api('/broadcasts'), api('/firebase'), api('/r/templates?limit=100').catch(() => ({ items: [] }))]);
     $('#page').innerHTML = `${!fb.enabled ? `<div class="banner">${ic('flame')}<div>Push is off — messages still go to every learner's in-app inbox. <a href="#/firebase">Set up Firebase</a> to send phone notifications with sound.</div></div>` : ''}
       <div class="grid g2">
-      <div class="card"><header><h2>New message</h2></header><form class="form" id="bf">
+      <div class="card"><header><h2>New message</h2>${tp.items.length ? `<select class="input" id="tpl" style="width:auto"><option value="">Use a template…</option>${tp.items.map((t, i) => `<option value="${i}">${esc(t.key)} — ${esc(t.title)}</option>`).join('')}</select>` : ''}</header><form class="form" id="bf">
         <label class="field"><span>Title</span><input class="input" name="title" maxlength="80" required placeholder="e.g. New: Voice chat for kids 🎉"></label>
         <label class="field"><span>Message</span><textarea class="input prose" name="body" maxlength="300" rows="3" placeholder="One or two short lines"></textarea></label>
         <div class="form cols">
           <label class="field"><span>Send to</span><select class="input" name="segment" id="seg"><option value="all">Everyone</option><option value="free">Free learners</option><option value="premium">Premium members</option><option value="inactive7">Inactive for 7+ days</option><option value="new7">Joined in last 7 days</option><option value="not_onboarded">Didn't finish setup</option><option value="city">One city…</option></select></label>
-          <label class="field"><span>Opens</span><select class="input" name="link"><option value="">Home</option><option value="learn">Learn</option><option value="voice">Voice chat</option><option value="vocab">My words</option><option value="wallet">Wallet</option><option value="invite">Invite friends</option><option value="certificates">Certificates</option><option value="leaderboard">Leaderboard</option></select></label>
+          <label class="field"><span>Opens</span><select class="input" name="link"><option value="">Home</option><option value="learn">Learn</option><option value="voice">Voice chat</option><option value="vocab">My words</option><option value="wallet">Wallet</option><option value="invite">Invite friends</option><option value="certificates">Certificates</option><option value="leaderboard">Leaderboard</option><option value="premium">Premium</option><option value="badges">Badges</option><option value="help">Help</option></select></label>
         </div>
+        <label class="field"><span>When</span><input class="input" type="datetime-local" name="sendAt"><small class="faint">Leave empty to send now · or pick a time to schedule (see Notifications → Scheduled)</small></label>
         <label class="field" id="cityF" style="display:none"><span>City</span><input class="input" name="city" placeholder="e.g. Jaipur"></label>
         <div class="row"><span class="muted grow" id="reach">—</span><button type="button" class="btn" id="pv">Check reach</button><button class="btn grad">${ic('send')} Send</button></div>
       </form></div>
@@ -540,11 +719,18 @@
     const f = $('#bf');
     f.oninput = () => { $('#pvT').textContent = f.title.value || 'Title'; $('#pvB').textContent = f.body.value || 'Message'; $('#cityF').style.display = f.segment.value === 'city' ? '' : 'none'; };
     $('#pv').onclick = (e) => run(e.target, async () => { const r = await api('/broadcast/preview', { body: { segment: f.segment.value, city: f.city.value } }); $('#reach').textContent = `${fmtN(r.users)} learners · ${fmtN(r.withPush)} with push`; });
+    if ($('#tpl')) $('#tpl').onchange = (e) => { const t = tp.items[e.target.value]; if (!t) return; f.title.value = t.title; f.body.value = t.body || ''; f.link.value = t.link || ''; f.oninput(); };
     f.onsubmit = async (e) => {
       e.preventDefault();
       if (!can('editor')) return toast('Needs editor access', true);
+      if (f.sendAt.value) {
+        const v = Object.fromEntries(new FormData(f));
+        await run(e.submitter, () => api('/r/scheduled', { body: { ...v, sendAt: new Date(v.sendAt).toISOString(), repeat: 'none', status: 'scheduled' } }), 'Scheduled');
+        return;
+      }
       if (!(await confirmBox('Send this message?', `“${f.title.value}” goes to: ${f.segment.options[f.segment.selectedIndex].text}.`, 'Send now'))) return;
-      await run(e.submitter, () => api('/broadcast', { body: Object.fromEntries(new FormData(f)) }), 'Sending… it appears below in a moment');
+      const v = Object.fromEntries(new FormData(f)); delete v.sendAt;
+      await run(e.submitter, () => api('/broadcast', { body: v }), 'Sending… it appears below in a moment');
       setTimeout(route, 1500);
     };
   };
@@ -629,7 +815,7 @@
           <label class="field"><span>Longest single call (seconds)</span><input class="input" type="number" name="maxCallSeconds" value="${s.limits.maxCallSeconds}"></label>
           <label class="field"><span>Free welcome call (seconds)</span><input class="input" type="number" name="welcomeCallSeconds" value="${s.limits.welcomeCallSeconds}"></label>
           ${can('admin') ? '<button class="btn primary">Save limits</button>' : ''}</form></div>
-        <div class="card"><header><h2>Wallet & referrals</h2></header><form class="form" id="refF">
+        <div class="card" id="sec-referral"><header><h2>Wallet & referrals</h2></header><form class="form" id="refF">
           <label class="field"><span>Wallet top-up buttons (₹, comma separated)</span><input class="input" name="topups" value="${esc(s.topups.join(', '))}"></label>
           <label class="field"><span>Friend gets (₹) when they use an invite code</span><input class="input" type="number" name="friendBonus" value="${s.referral.friendBonus}"></label>
           <label class="field"><span>Inviter gets (₹) after friend's first practice</span><input class="input" type="number" name="inviterBonus" value="${s.referral.inviterBonus}"></label>
@@ -656,9 +842,9 @@
   VIEWS.settings = async () => {
     await loadSettings();
     const s = S.settings;
-    const F = { videoCall: 'Video calls with tutors', voiceChat: 'Voice chat (ChatGPT style)', lessons: 'Lessons & quizzes', leaderboard: 'Weekly leaderboard', referral: 'Invite friends', payments: 'Premium payments (Razorpay)', wallet: 'Wallet' };
+    const F = { videoCall: 'Video calls with tutors', voiceChat: 'Voice chat (ChatGPT style)', roleplay: 'Role-play scenarios', lessons: 'Lessons & quizzes', vocab: 'My words (vocabulary)', leaderboard: 'Weekly leaderboard', badges: 'Badges', dailyChallenge: 'Daily speaking challenge', wordOfDay: 'Word of the day', banners: 'Home banners', referral: 'Invite friends', payments: 'Premium payments (Razorpay)', coupons: 'Coupon codes', wallet: 'Wallet', helpDesk: 'Help desk (tickets)', hindiHelp: 'Hindi help in calls' };
     $('#page').innerHTML = `${readOnly()}
-      <div class="card"><header><h2>Maintenance & announcement</h2></header><form class="form" id="appF">
+      <div class="card" id="sec-announce"><header><h2>Maintenance & announcement</h2></header><form class="form" id="appF">
         <div class="setting"><div class="t"><b>Maintenance mode</b><small>Learners see the message below instead of the app's features. Admin console keeps working.</small></div>${tog('maintenance', s.app.maintenance)}</div>
         <label class="field"><span>Maintenance message</span><input class="input" name="maintenanceMessage" value="${esc(s.app.maintenanceMessage)}"></label>
         <label class="field"><span>Announcement banner on Home (empty = none)</span><input class="input" name="announcement" value="${esc(s.app.announcement)}" placeholder="e.g. 🎉 Diwali offer: 40% off yearly plan"></label>
@@ -673,8 +859,8 @@
         </div>
         ${can('admin') ? '<div class="row" style="justify-content:flex-end"><button class="btn primary">Save</button></div>' : ''}</form></div>
       <div class="grid g2">
-        <div class="card"><header><h2>Features</h2></header><form id="featF">${Object.entries(F).map(([k, l]) => `<div class="setting"><div class="t"><b>${l}</b></div>${tog(k, s.features[k] !== false)}</div>`).join('')}</form></div>
-        <div class="card"><header><h2>Daily reminders</h2></header><form class="form" id="remF">
+        <div class="card" id="sec-features"><header><h2>Features</h2></header><form id="featF">${Object.entries(F).map(([k, l]) => `<div class="setting"><div class="t"><b>${l}</b></div>${tog(k, s.features[k] !== false)}</div>`).join('')}</form></div>
+        <div class="card" id="sec-reminders"><header><h2>Daily reminders</h2></header><form class="form" id="remF">
           <div class="setting"><div class="t"><b>Send daily practice reminders</b><small>At each learner's chosen time (IST), only if they haven't practised.</small></div>${tog('enabled', s.reminders.enabled)}</div>
           <label class="field"><span>Default reminder hour for new learners (0–23)</span><input class="input" type="number" min="0" max="23" name="defaultHour" value="${s.reminders.defaultHour}"></label>
           ${can('admin') ? '<button class="btn primary">Save</button>' : ''}</form>
@@ -781,12 +967,280 @@
     bindPager($('#page'), (p) => VIEWS.audit(p));
   };
 
+
+  // ---------- Generic content manager (schema from /resources) ----------
+  async function loadResources() {
+    const d = await api('/resources');
+    RES = Object.fromEntries(d.resources.map((r) => [r.name, r]));
+  }
+  const toLocalInput = (d) => { if (!d) return ''; const x = new Date(d); return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+  function cellOf(f, v) {
+    if (!f) return esc(v);
+    if (f.type === 'bool') return v ? (f.k === 'active' ? pill('active') : '✓') : f.k === 'active' ? '<span class="pill">off</span>' : '—';
+    if (f.type === 'user') return v ? `<div class="user-cell"><div class="av">${initials(v.name)}</div><div><b>${esc(v.name || '—')}</b><div class="faint small">+${esc(v.phone || '')}</div></div></div>` : '—';
+    if (f.type === 'ref') return v ? esc(v.code || v.title || v._id) : '—';
+    if (f.type === 'datetime') return fmtD(v);
+    if (f.type === 'color') return `<span class="swatch" style="background:${esc(v)}"></span> ${esc(v)}`;
+    if (f.type === 'list') return esc((v || []).slice(0, 3).join(', ')) + ((v || []).length > 3 ? '…' : '');
+    if (f.type === 'number') return `<span class="num">${fmtN(v)}</span>`;
+    if (f.k === 'status' || f.k === 'type' || f.k === 'rule' || f.k === 'group' || f.k === 'audience' || f.k === 'segment' || f.k === 'source') return pill(v || '—');
+    const t = String(v ?? '');
+    return `<span class="clip">${esc(t.length > 70 ? t.slice(0, 70) + '…' : t) || '—'}</span>`;
+  }
+  const rState = {};
+  VIEWS.resource = async (name) => {
+    if (!RES[name]) await loadResources();
+    const r = RES[name];
+    if (!r) throw new Error('This section is not available for your role');
+    const st = (rState[name] = rState[name] || { q: '', page: 1, filters: {}, sel: new Set() });
+    st.sel = new Set();
+    const editable = !r.ro && can(r.role || 'editor');
+    $('#pa').innerHTML = `${editable ? `<button class="btn primary" id="rAdd">${ic('plus')} Add</button>` : ''}${can('admin') ? `<button class="btn" id="rExp">${ic('download')} CSV</button>` : ''}`;
+    if ($('#rAdd')) $('#rAdd').onclick = () => editRecord(name, null);
+    if ($('#rExp')) $('#rExp').onclick = () => downloadCsv(name);
+    const filt = Object.entries(r.filters || {}).map(([k, vals]) => `<select class="input" data-f="${k}" style="width:auto"><option value="">All ${esc(k)}</option>${vals.map((v) => `<option ${st.filters[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`).join('');
+    const hasActive = r.fields.some((f) => f.k === 'active');
+    $('#page').innerHTML = `<div class="card">
+      <div class="row" style="margin-bottom:14px">
+        <div class="grow" style="position:relative"><input class="input" id="rq" placeholder="Search…" value="${esc(st.q)}" style="padding-left:36px"><span style="position:absolute;left:11px;top:10px;width:16px;color:#9a9db5">${ic('search')}</span></div>
+        ${filt}${hasActive ? `<select class="input" data-f="active" style="width:auto"><option value="">On + off</option><option value="true" ${st.filters.active === 'true' ? 'selected' : ''}>On</option><option value="false" ${st.filters.active === 'false' ? 'selected' : ''}>Off</option></select>` : ''}
+      </div>
+      <div class="row bulk" id="rBulk" style="display:none"><b id="rSelN"></b><span class="grow"></span>
+        ${editable && hasActive ? '<button class="btn sm" data-bulk="activate">Switch on</button><button class="btn sm" data-bulk="deactivate">Switch off</button>' : ''}
+        ${(editable || (r.ro && can('admin'))) && name !== 'audit' ? '<button class="btn sm danger" data-bulk="delete">Delete</button>' : ''}</div>
+      <div id="rl"><div class="loading"><span class="spinner"></span></div></div></div>`;
+    let t;
+    $('#rq').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { st.q = e.target.value; st.page = 1; loadRecords(name); }, 300); };
+    $$('[data-f]').forEach((sel) => (sel.onchange = () => { st.filters[sel.dataset.f] = sel.value; st.page = 1; loadRecords(name); }));
+    $$('[data-bulk]').forEach((b) => (b.onclick = async () => {
+      const ids = [...st.sel];
+      if (b.dataset.bulk === 'delete' && !(await confirmBox(`Delete ${ids.length} item(s)?`, 'This cannot be undone.', 'Delete', true))) return;
+      await run(b, () => api(`/r/${name}/bulk`, { body: { ids, action: b.dataset.bulk } }), 'Done');
+      st.sel.clear(); loadRecords(name);
+    }));
+    await loadRecords(name);
+  };
+  async function loadRecords(name) {
+    const r = RES[name];
+    const st = rState[name];
+    const qs = new URLSearchParams({ q: st.q, page: st.page, ...Object.fromEntries(Object.entries(st.filters).filter(([, v]) => v)) });
+    const d = await api(`/r/${name}?${qs}`);
+    const el = $('#rl');
+    if (!el) return;
+    const cols = r.list.map((k) => r.fields.find((f) => f.k === k) || { k, label: k });
+    const bulkable = !r.ro || can('admin');
+    el.innerHTML = d.items.length ? `<div class="tablewrap"><table><thead><tr>${bulkable ? '<th style="width:34px"><input type="checkbox" id="rAll"></th>' : ''}${cols.map((c) => `<th>${esc(c.label)}</th>`).join('')}<th></th></tr></thead><tbody>
+      ${d.items.map((it) => `<tr data-id="${it._id}">${bulkable ? `<td data-nc><input type="checkbox" data-sel="${it._id}"></td>` : ''}${cols.map((c) => `<td>${cellOf(c, it[c.k])}</td>`).join('')}<td class="rowact" data-nc>${!r.ro && can(r.role || 'editor') ? `<button class="btn sm" data-edit="${it._id}" title="Edit">${ic('edit')}</button><button class="btn sm danger" data-del="${it._id}" title="Delete">${ic('trash')}</button>` : `<button class="btn sm" data-view="${it._id}">View</button>`}</td></tr>`).join('')}
+    </tbody></table></div>${pager(d)}` : `<div class="empty">${ic('inbox')}<p>Nothing here yet.</p>${!r.ro && can(r.role || 'editor') ? '<button class="btn primary" id="rAdd2">Add the first one</button>' : ''}</div>`;
+    const items = Object.fromEntries(d.items.map((x) => [x._id, x]));
+    if ($('#rAdd2')) $('#rAdd2').onclick = () => editRecord(name, null);
+    const syncBulk = () => { const n = st.sel.size; $('#rBulk').style.display = n ? 'flex' : 'none'; $('#rSelN').textContent = `${n} selected`; };
+    $$('[data-sel]', el).forEach((c) => (c.onchange = () => { c.checked ? st.sel.add(c.dataset.sel) : st.sel.delete(c.dataset.sel); syncBulk(); }));
+    if ($('#rAll')) $('#rAll').onchange = (e) => { $$('[data-sel]', el).forEach((c) => { c.checked = e.target.checked; c.onchange(); }); };
+    $$('tbody tr', el).forEach((row) => (row.onclick = (e) => {
+      if (e.target.closest('[data-nc]')) return;
+      const it = items[row.dataset.id];
+      !r.ro && can(r.role || 'editor') ? editRecord(name, it) : viewRecord(name, it);
+    }));
+    $$('[data-edit]', el).forEach((b) => (b.onclick = () => editRecord(name, items[b.dataset.edit])));
+    $$('[data-view]', el).forEach((b) => (b.onclick = () => viewRecord(name, items[b.dataset.view])));
+    $$('[data-del]', el).forEach((b) => (b.onclick = async () => {
+      if (await confirmBox('Delete this item?', 'This cannot be undone.', 'Delete', true)) { await run(b, () => api(`/r/${name}/${b.dataset.del}`, { method: 'DELETE' }), 'Deleted'); loadRecords(name); }
+    }));
+    bindPager(el, (p) => { st.page = p; loadRecords(name); });
+    syncBulk();
+  }
+  function viewRecord(name, it) {
+    const r = RES[name];
+    openDrawer(`<header><h2 class="grow">${esc(r.label)}</h2><button class="btn sm" id="dx">${ic('x')}</button></header><div class="body"><div class="card"><dl class="kv">
+      ${r.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${f.type === 'user' ? cellOf(f, it[f.k]) : f.type === 'textarea' || f.type === 'markdown' ? `<div class="pre">${esc(it[f.k] || '')}</div>` : cellOf(f, it[f.k])}</dd>`).join('')}
+      ${it.details ? `<dt>Details</dt><dd><pre class="pre">${esc(JSON.stringify(it.details, null, 2))}</pre></dd>` : ''}
+    </dl></div>${it.user?._id ? `<button class="btn" id="openU">${ic('users')} Open learner</button>` : ''}</div>`);
+    $('#dx').onclick = closeDrawer;
+    if ($('#openU')) $('#openU').onclick = () => openUser(it.user._id);
+  }
+  function fieldInput(f, v) {
+    const val = v === undefined ? f.default ?? '' : v;
+    const name = `name="${f.k}"`;
+    const ro = f.readonly ? 'disabled' : '';
+    switch (f.type) {
+      case 'bool': return `<div class="setting"><div class="t"><b>${esc(f.label)}</b>${f.help ? `<small>${esc(f.help)}</small>` : ''}</div><label class="toggle"><input type="checkbox" ${name} ${val ? 'checked' : ''} ${ro}><span></span></label></div>`;
+      case 'select': return `<select class="input" ${name} ${ro}>${f.required ? '' : '<option value="">—</option>'}${(f.options || []).map((o) => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      case 'textarea': case 'markdown': return `<textarea class="input ${f.type === 'markdown' ? '' : 'prose'}" ${name} rows="${f.rows || 3}" ${ro}>${esc(val)}</textarea>`;
+      case 'list': return `<textarea class="input prose" ${name} rows="${Math.min(10, Math.max(3, (val || []).length + 1))}" ${ro}>${esc((val || []).join('\n'))}</textarea>`;
+      case 'number': return `<input class="input" type="number" step="any" ${name} value="${esc(val)}" ${ro}>`;
+      case 'date': return `<input class="input" type="date" ${name} value="${esc(val || '')}" ${ro}>`;
+      case 'datetime': return `<input class="input" type="datetime-local" ${name} value="${toLocalInput(val)}" ${ro}>`;
+      case 'color': return `<div class="row"><input type="color" ${name} value="${esc(val || '#5B6BFF')}" ${ro} style="width:48px;height:38px;border:0;background:none"><span class="faint small">${esc(val || '')}</span></div>`;
+      case 'image': return `<div class="row"><input class="input grow" ${name} value="${esc(val)}" ${ro} placeholder="https://… or app picture">${/^https?:/.test(val || '') ? `<img src="${esc(val)}" class="thumb" alt="">` : ''}</div>`;
+      default: return `<input class="input" ${name} value="${esc(val)}" ${ro}>`;
+    }
+  }
+  function editRecord(name, it) {
+    const r = RES[name];
+    const isNew = !it;
+    const fields = r.fields.filter((f) => !['user', 'ref'].includes(f.type) && !['createdAt', 'updatedAt'].includes(f.k) && !(isNew && f.readonly));
+    const wide = (f) => ['textarea', 'markdown', 'list', 'bool'].includes(f.type);
+    openDrawer(`<header><div class="grow"><h2>${isNew ? 'Add' : 'Edit'} · ${esc(r.label)}</h2>${!isNew ? `<span class="faint small">Updated ${fmtD(it.updatedAt)}</span>` : ''}</div><button class="btn sm" id="dx">${ic('x')}</button></header>
+      <form class="body" id="recF"><div class="card form cols">${fields.map((f) => f.type === 'bool' ? `<div style="grid-column:1/-1">${fieldInput(f, it?.[f.k])}</div>` : `<label class="field" style="${wide(f) ? 'grid-column:1/-1' : ''}"><span>${esc(f.label)}${f.required ? ' *' : ''}</span>${fieldInput(f, it?.[f.k])}${f.help ? `<small class="faint">${esc(f.help)}</small>` : ''}</label>`).join('')}</div>
+      ${name === 'pages' ? `<div class="card"><header><h3>Preview</h3>${!isNew ? `<a class="btn sm" target="_blank" href="/p/${esc(it.slug)}">Open public page</a>` : ''}</header><div id="mdPrev" class="md"></div></div>` : ''}
+      <div class="row" style="justify-content:flex-end">${!isNew ? '<button type="button" class="btn danger" id="recDel">Delete</button><span class="grow"></span>' : ''}<button type="button" class="btn" id="recCancel">Cancel</button><button class="btn primary">${isNew ? 'Add' : 'Save changes'}</button></div></form>`);
+    $('#dx').onclick = closeDrawer; $('#recCancel').onclick = closeDrawer;
+    const md = () => { if ($('#mdPrev')) $('#mdPrev').innerHTML = miniMd($('#recF [name=body]').value); };
+    if ($('#mdPrev')) { md(); $('#recF [name=body]').oninput = md; }
+    if ($('#recDel')) $('#recDel').onclick = async () => {
+      if (await confirmBox('Delete this item?', 'This cannot be undone.', 'Delete', true)) { await run(null, () => api(`/r/${name}/${it._id}`, { method: 'DELETE' }), 'Deleted'); closeDrawer(); loadRecords(name); }
+    };
+    $('#recF').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = {};
+      for (const f of fields) {
+        if (f.readonly) continue;
+        const el = e.target.elements[f.k];
+        if (!el) continue;
+        body[f.k] = f.type === 'bool' ? el.checked : f.type === 'datetime' ? (el.value ? new Date(el.value).toISOString() : '') : el.value;
+      }
+      const ok = await run(e.submitter, () => api(isNew ? `/r/${name}` : `/r/${name}/${it._id}`, { method: isNew ? 'POST' : 'PUT', body }), isNew ? 'Added' : 'Saved — live in the app');
+      if (ok) { closeDrawer(); loadRecords(name); }
+    };
+  }
+  function miniMd(t) {
+    let out = ''; let list = false;
+    for (const raw of String(t || '').split('\n')) {
+      const l = raw.trim();
+      const inl = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+      if (/^[-*] /.test(l)) { if (!list) { out += '<ul>'; list = true; } out += `<li>${inl(l.slice(2))}</li>`; continue; }
+      if (list) { out += '</ul>'; list = false; }
+      if (!l) continue;
+      const h = l.match(/^(#{1,3}) (.*)$/);
+      out += h ? `<h${h[1].length + 1}>${inl(h[2])}</h${h[1].length + 1}>` : `<p>${inl(l)}</p>`;
+    }
+    return out + (list ? '</ul>' : '');
+  }
+  async function downloadCsv(name) {
+    const res = await fetch(`${API}/export/${name}`, { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) return toast('Export failed', true);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = `ivora-${name}.csv`; a.click();
+  }
+  VIEWS.exportAll = async () => {
+    await loadResources();
+    $('#page').innerHTML = `<div class="card"><header><h2>Download data</h2><span class="muted small">CSV, opens in Excel / Google Sheets</span></header>
+      <div class="grid g3">${[['users', 'Learners', 'users']].map(([k, l, i]) => `<button class="btn exp" data-u="${k}">${ic(i)} ${l}</button>`).join('')}
+      ${Object.values(RES).map((r) => `<button class="btn exp" data-x="${r.name}">${ic(r.icon || 'list')} ${esc(r.label)}</button>`).join('')}</div></div>`;
+    $$('[data-x]').forEach((b) => (b.onclick = () => run(b, () => downloadCsv(b.dataset.x))));
+    $$('[data-u]').forEach((b) => (b.onclick = () => run(b, async () => {
+      const res = await fetch(`${API}/users/export.csv`, { headers: { Authorization: 'Bearer ' + token } });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = 'ivora-users.csv'; a.click();
+    })));
+  };
+
+  // ---------- Help desk ----------
+  VIEWS.tickets = async (status = '', page = 1, q = '') => {
+    const d = await api(`/tickets?status=${status}&page=${page}&q=${encodeURIComponent(q)}`);
+    const c = d.counts || {};
+    $('#page').innerHTML = `<div class="grid g4">${['open', 'pending', 'resolved', 'closed'].map((k) => `<a class="card kpi" href="#/tickets?status=${k}"><div class="ic">${ic(k === 'open' ? 'inbox' : k === 'pending' ? 'clock' : 'shield')}</div><div><div class="v">${fmtN(c[k] || 0)}</div><div class="l">${k[0].toUpperCase() + k.slice(1)}</div></div></a>`).join('')}</div>
+      <div class="card"><div class="row" style="margin-bottom:14px"><div class="grow" style="position:relative"><input class="input" id="tq" placeholder="Search subject" value="${esc(q)}" style="padding-left:36px"><span style="position:absolute;left:11px;top:10px;width:16px;color:#9a9db5">${ic('search')}</span></div></div>
+      ${d.items.length ? `<div class="tablewrap"><table><thead><tr><th>Subject</th><th>Learner</th><th>Category</th><th>Priority</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+      ${d.items.map((t) => `<tr data-t="${t._id}"><td class="wrap"><b>${esc(t.subject)}</b></td><td>${esc(t.user?.name || '—')}<div class="faint small">+${esc(t.user?.phone || '')}</div></td><td>${esc(t.category)}</td><td>${pill(t.priority === 'high' ? 'failed' : t.priority === 'low' ? 'free' : 'active').replace(/failed|free|active/, t.priority)}</td><td>${pill(t.status === 'open' ? 'created' : t.status === 'resolved' ? 'ok' : t.status).replace('created', 'open')}</td><td>${ago(t.updatedAt)}</td></tr>`).join('')}
+      </tbody></table></div>${pager(d)}` : '<div class="empty">No tickets here. 🎉</div>'}</div>`;
+    let tm;
+    $('#tq').oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => VIEWS.tickets(status, 1, e.target.value), 350); };
+    $$('[data-t]').forEach((r) => (r.onclick = () => openTicket(r.dataset.t, () => VIEWS.tickets(status, page, q))));
+    bindPager($('#page'), (p) => VIEWS.tickets(status, p, q));
+  };
+  async function openTicket(id, after) {
+    const { ticket: t } = await api('/tickets/' + id);
+    openDrawer(`<header><div class="grow"><h2>${esc(t.subject)}</h2><span class="muted small">${esc(t.category)} · opened ${fmtD(t.createdAt)}</span></div><button class="btn sm" id="dx">${ic('x')}</button></header>
+      <div class="body">
+        <div class="card row"><div class="user-cell grow"><div class="av">${initials(t.user?.name)}</div><div><b>${esc(t.user?.name || 'Learner')}</b><div class="faint small">+${esc(t.user?.phone || '')} · ${esc(t.user?.plan || '')} · ${esc(t.user?.level || '')}${t.user?.city ? ' · ' + esc(t.user.city) : ''}</div></div></div>${t.user ? '<button class="btn sm" id="tUser">Open learner</button>' : ''}</div>
+        <div class="card"><div class="transcript">${t.messages.map((m) => `<div class="msg ${m.from === 'admin' ? 'user' : 'tutor'}"><b>${m.from === 'admin' ? esc(m.by || 'Support') : 'Learner'} · ${fmtD(m.at)}</b>${esc(m.text).replace(/\n/g, '<br>')}</div>`).join('')}</div></div>
+        <form class="card form" id="tR">
+          <label class="field"><span>Reply (the learner gets a notification)</span><textarea class="input prose" name="text" rows="4" placeholder="Hi! Thanks for writing to us…"></textarea></label>
+          <div class="form cols">
+            <label class="field"><span>Status</span><select class="input" name="status">${['open', 'pending', 'resolved', 'closed'].map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+            <label class="field"><span>Priority</span><select class="input" name="priority">${['low', 'normal', 'high'].map((s) => `<option ${s === t.priority ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+          </div>
+          <div class="row" style="justify-content:flex-end"><button class="btn primary">${ic('send')} Send / update</button></div>
+        </form></div>`);
+    $('#dx').onclick = closeDrawer;
+    if ($('#tUser')) $('#tUser').onclick = () => openUser(t.user._id);
+    $('#tR').onsubmit = async (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(e.target));
+      const ok = await run(e.submitter, () => api(`/tickets/${id}/reply`, { body: v }), 'Updated');
+      if (ok) { openTicket(id, after); after && after(); refreshCounters(); }
+    };
+  }
+
+  // ---------- Analytics ----------
+  const cOpts = () => ({ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 10, color: '#9a9db5' } }, y: { beginAtZero: true, grid: { color: '#eef0f7' }, ticks: { color: '#9a9db5', precision: 0 } } } });
+  const barsOf = (arr, fmt = fmtN) => { const max = Math.max(1, ...arr.map((x) => x.n)); return arr.length ? `<div class="bars">${arr.map((x) => `<div class="bar"><span class="muted clip">${esc(String(x.k ?? '—').replace(/_/g, ' '))}</span><div class="track"><i style="width:${(x.n / max) * 100}%"></i></div><b class="num">${fmt(x.n)}</b></div>`).join('')}</div>` : '<p class="faint">No data yet</p>'; };
+  const rangeSel = (cur, fn) => { $('#pa').innerHTML = `<select class="input" id="rng" style="width:auto">${[7, 30, 90, 365].map((d) => `<option value="${d}" ${d === cur ? 'selected' : ''}>Last ${d} days</option>`).join('')}</select>`; $('#rng').onchange = (e) => fn(Number(e.target.value)); };
+  const kpiC = (icon, v, l, sub) => `<div class="card kpi"><div class="ic">${ic(icon)}</div><div><div class="v">${v}</div><div class="l">${l}</div>${sub ? `<div class="d">${sub}</div>` : ''}</div></div>`;
+
+  VIEWS.anFunnel = async (days = 30) => {
+    rangeSel(days, VIEWS.anFunnel);
+    const d = await api('/analytics/funnel?days=' + days);
+    const top = d.steps[0][1] || 1;
+    $('#page').innerHTML = `<div class="card"><header><h2>Signup → paid</h2><span class="muted small">learners who joined in the last ${d.days} days</span></header>
+      <div class="funnel">${d.steps.map(([l, n], i) => `<div class="fstep"><div class="fl"><b>${esc(l)}</b><span class="muted small">${i ? `${Math.round((n / Math.max(1, d.steps[i - 1][1])) * 100)}% of previous step` : 'start'}</span></div><div class="fbar"><i style="width:${Math.max(2, (n / top) * 100)}%"></i></div><b class="num">${fmtN(n)}</b><span class="pill info">${Math.round((n / top) * 100)}%</span></div>`).join('')}</div></div>
+      <div class="banner info">${ic('help')}<div>Biggest drop-off: <b>${(() => { let w = null; let worst = 2; d.steps.forEach(([l, n], i) => { if (i) { const r = n / Math.max(1, d.steps[i - 1][1]); if (r < worst) { worst = r; w = `${d.steps[i - 1][0]} → ${l}`; } } }); return esc(w || '—'); })()}</b>. Try a push message or a banner aimed at that step.</div></div>`;
+  };
+  VIEWS.anRetention = async () => {
+    const d = await api('/analytics/retention');
+    const shade = (v) => (v == null ? '' : `background:rgba(91,107,255,${0.08 + (v / 100) * 0.8});color:${v > 45 ? '#fff' : 'inherit'}`);
+    $('#page').innerHTML = `<div class="grid g4">${kpiC('pulse', fmtN(d.dau), 'Daily active')}${kpiC('users', fmtN(d.wau), 'Weekly active')}${kpiC('chart', fmtN(d.mau), 'Monthly active')}${kpiC('star', d.stickiness + '%', 'Stickiness (DAU/MAU)')}</div>
+      <div class="card"><header><h2>Weekly cohorts</h2><span class="muted small">% of each week's new learners who practised in later weeks</span></header>
+      <div class="tablewrap"><table class="cohort"><thead><tr><th>Joined week of</th><th>Learners</th>${[1, 2, 3, 4, 5].map((k) => `<th>Week ${k}</th>`).join('')}</tr></thead><tbody>
+      ${d.rows.map((r) => `<tr><td>${fmtDay(r.week)}</td><td class="num">${fmtN(r.size)}</td>${r.cells.map((v) => `<td style="${shade(v)}" class="num">${v == null ? '' : v + '%'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+  };
+  VIEWS.anUsage = async (days = 30) => {
+    rangeSel(days, VIEWS.anUsage);
+    const d = await api('/analytics/usage?days=' + days);
+    const modeName = (k) => ({ talk: 'Video talk', lesson: 'Video lesson', voice: 'Voice chat', help: 'Ask a doubt', onboarding: 'Welcome call' }[k] || k);
+    $('#page').innerHTML = `<div class="grid g4">${kpiC('phone', fmtN(d.calls.reduce((a, b) => a + b, 0)), 'Sessions')}${kpiC('clock', fmtN(d.totalMinutes), 'Minutes spoken')}${kpiC('money', fmtR(d.estCostInr), 'Estimated AI cost', 'at ~₹6 per minute')}${kpiC('users', d.totalMinutes && d.calls.length ? (d.totalMinutes / Math.max(1, d.calls.reduce((a, b) => a + b, 0))).toFixed(1) + ' min' : '—', 'Average session')}</div>
+      <div class="card"><header><h2>Sessions & minutes per day</h2></header><div class="chart"><canvas id="u1"></canvas></div></div>
+      <div class="grid g3"><div class="card"><header><h2>By type</h2></header>${barsOf(d.byMode.map((x) => ({ k: modeName(x.k), n: x.n })))}</div>
+      <div class="card"><header><h2>By tutor</h2></header>${barsOf(d.byTutor)}</div>
+      <div class="card"><header><h2>By face service</h2></header>${barsOf(d.byProvider.map((x) => ({ k: x.k === 'none' ? 'voice only' : x.k, n: x.n })))}</div></div>
+      <div class="card"><header><h2>Peak hours (IST)</h2></header><div class="chart" style="height:200px"><canvas id="u2"></canvas></div></div>`;
+    if (!window.Chart) return;
+    charts.push(new Chart($('#u1'), { type: 'bar', data: { labels: d.days.map((x) => x.slice(5)), datasets: [{ label: 'Sessions', data: d.calls, backgroundColor: '#22c8ff', borderRadius: 4 }, { label: 'Minutes', data: d.minutes, backgroundColor: '#8b1cff', borderRadius: 4 }] }, options: { ...cOpts(), plugins: { legend: { display: true } } } }));
+    charts.push(new Chart($('#u2'), { type: 'bar', data: { labels: d.hours.map((_, h) => `${h}:00`), datasets: [{ data: d.hours, backgroundColor: '#5b6bff', borderRadius: 4 }] }, options: cOpts() }));
+  };
+  VIEWS.anRevenue = async (days = 30) => {
+    rangeSel(days, VIEWS.anRevenue);
+    const d = await api('/analytics/revenue?days=' + days);
+    $('#page').innerHTML = `<div class="grid g4">${kpiC('money', fmtR(d.totalRevenue), 'Revenue', `last ${days} days`)}${kpiC('users', fmtN(d.payers), 'Paying learners (all time)')}${kpiC('chart', d.conversion + '%', 'Free → paid conversion')}${kpiC('tag', fmtN(d.coupons.used), 'Coupons used', `${fmtR(d.coupons.discount)} discount given`)}</div>
+      <div class="card"><header><h2>Revenue per day</h2></header><div class="chart"><canvas id="v1"></canvas></div></div>
+      <div class="grid g2"><div class="card"><header><h2>By plan</h2></header>${barsOf(d.byPlan.map((x) => ({ k: x.k, n: x.r })), fmtR)}</div>
+      <div class="card"><header><h2>Plans vs wallet</h2></header>${barsOf(d.byPurpose.map((x) => ({ k: x.k === 'plan' ? 'Premium plans' : 'Wallet top-ups', n: x.r })), fmtR)}<p class="muted small" style="margin-top:12px">Average revenue per paying learner: <b>${fmtR(d.arppu)}</b></p></div></div>`;
+    if (window.Chart) charts.push(new Chart($('#v1'), { type: 'line', data: { labels: d.days.map((x) => x.slice(5)), datasets: [{ data: d.revenue, borderColor: '#12a26f', backgroundColor: 'rgba(18,162,111,.12)', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2.5 }] }, options: cOpts() }));
+  };
+  VIEWS.anLearning = async () => {
+    const d = await api('/analytics/learning');
+    $('#page').innerHTML = `<div class="grid g4">${kpiC('star', d.avgScore + '/100', 'Average call score', `${fmtN(d.scored)} scored calls`)}${kpiC('award', fmtN(d.certificates), 'Certificates')}${kpiC('book', fmtN(d.words), 'Words saved')}${kpiC('target', fmtN(d.challenges), 'Challenges done')}</div>
+      <div class="card"><header><h2>Lessons</h2><span class="muted small">most started first</span></header>${d.lessons.length ? `<div class="tablewrap"><table><thead><tr><th>Lesson</th><th>Started</th><th>Completed</th><th>Completion</th><th>Avg best score</th></tr></thead><tbody>${d.lessons.map((l) => `<tr><td>${esc(l.id)}</td><td class="num">${fmtN(l.started)}</td><td class="num">${fmtN(l.done)}</td><td><div class="track mini"><i style="width:${l.rate}%"></i></div> ${l.rate}%</td><td class="num">${l.avg}</td></tr>`).join('')}</tbody></table></div>` : '<p class="faint">No lessons taken yet.</p>'}</div>
+      <div class="grid g2"><div class="card"><header><h2>Levels</h2></header>${barsOf(d.levels)}</div><div class="card"><header><h2>Goals</h2></header>${barsOf(d.goals)}</div></div>
+      <div class="grid g2"><div class="card"><header><h2>Home languages</h2></header>${barsOf(d.langs)}</div><div class="card"><header><h2>Cities</h2></header>${barsOf(d.cities)}</div></div>`;
+  };
+  VIEWS.anEngagement = async () => {
+    const d = await api('/analytics/engagement');
+    const people = (arr, val) => arr.length ? `<div class="tablewrap"><table><tbody>${arr.map((u, i) => `<tr><td style="width:30px" class="muted">${i + 1}</td><td><b>${esc(u.name)}</b><div class="faint small">+${esc(u.phone)}${u.city ? ' · ' + esc(u.city) : ''}</div></td><td class="num">${val(u)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="faint">No data yet</p>';
+    $('#page').innerHTML = `<div class="grid g2"><div class="card"><header><h2>Streaks</h2><span class="muted small">current streak of every learner</span></header>${barsOf(d.streaks)}</div>
+      <div class="card"><header><h2>Badges earned</h2></header>${barsOf(d.badges)}</div></div>
+      <div class="grid g2"><div class="card"><header><h2>Top learners (XP)</h2></header>${people(d.topXp, (u) => `${fmtN(u.xp)} XP · ${u.streak}🔥`)}</div>
+      <div class="card"><header><h2>Top inviters</h2></header>${people(d.topReferrers, (u) => `${fmtN(u.n)} friends`)}</div></div>
+      <div class="card"><header><h2>Notifications (30 days)</h2></header>${d.notifications.length ? `<div class="tablewrap"><table><thead><tr><th>Type</th><th>Sent</th><th>Opened in app</th></tr></thead><tbody>${d.notifications.map((n) => `<tr><td>${pill(n.k)}</td><td class="num">${fmtN(n.n)}</td><td>${n.readRate}%</td></tr>`).join('')}</tbody></table></div>` : '<p class="faint">None yet</p>'}</div>`;
+  };
+
   // ---------- Boot ----------
   async function boot() {
     if (!token) return renderLogin();
     try { me = (await api('/me')).admin; } catch { return renderLogin(); }
     shell();
-    route();
+    loadResources().catch(() => {}).finally(route);
+    setInterval(() => me && refreshCounters(), 60000);
   }
   boot();
 })();

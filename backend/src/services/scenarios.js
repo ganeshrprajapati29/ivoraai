@@ -77,8 +77,12 @@ const scenarios = [
 
 const byId = Object.fromEntries(scenarios.map((s) => [s.id, s]));
 
+// Admin-edited copies live in Mongo (services/content.js); the built-in list is the fallback and the seed.
+const live = () => require('./content').cachedScenarios() || scenarios;
+const allScenarios = () => live().filter((s) => s.active !== false);
 function getScenario(id) {
-  return byId[id] || byId.free_talk;
+  const list = live();
+  return list.find((s) => s.id === id) || byId[id] || list.find((s) => s.id === 'free_talk') || byId.free_talk;
 }
 
-module.exports = { scenarios, getScenario };
+module.exports = { scenarios, allScenarios, getScenario };

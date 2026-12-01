@@ -7,6 +7,7 @@ const { asyncH } = require('../utils');
 const User = require('../models/User');
 const { Payment, WalletTxn } = require('../models/Billing');
 const { notify } = require('../services/notify');
+const { applyCoupon, recordCouponUse } = require('../services/content');
 
 const router = express.Router();
 
@@ -92,12 +93,21 @@ router.post(
     let amount;
     let planId;
     let description;
+    let coupon = null;
+    let discount = 0;
     if (purpose === 'plan') {
       const plan = planById(req.body?.planId);
       if (!plan) return err(res, 400, 'Please choose a plan');
       amount = plan.price * 100;
       planId = plan.id;
       description = `Ivora Premium — ${plan.title}`;
+      if (req.body?.coupon) {
+        const c = await applyCoupon(req.user, req.body.coupon, plan);
+        coupon = c.coupon;
+        discount = c.discountRupees;
+        amount = c.finalRupees * 100;
+        description += ` (${coupon.code})`;
+      }
     } else {
       const rupees = Math.round(Number(req.body?.amount));
       if (!(rupees >= 10 && rupees <= 10000)) return err(res, 400, 'Add between ₹10 and ₹10,000');
@@ -110,7 +120,7 @@ router.post(
       receipt: `iv_${String(req.user._id).slice(-8)}_${Date.now()}`,
       notes: { userId: String(req.user._id), purpose, planId: planId || '' },
     });
-    await Payment.create({ user: req.user._id, purpose, planId, amount, orderId: order.id });
+    await Payment.create({ user: req.user._id, purpose, planId, amount, orderId: order.id, coupon: coupon?._id, couponCode: coupon?.code, discount });
     res.json({
       orderId: order.id,
       amount,
@@ -143,6 +153,7 @@ async function fulfil(payment, paymentId) {
   const user = await User.findById(payment.user);
   if (payment.purpose === 'plan') {
     await activatePlan(user, planById(payment.planId));
+    if (payment.coupon) await recordCouponUse(payment.coupon, user._id, payment.orderId, payment.discount).catch(() => {});
     notify(user, { type: 'payment', title: 'Premium activated ✨', body: 'Enjoy more minutes with your tutor every day.', link: 'home' }).catch(() => {});
   } else {
     await changeWallet(user._id, payment.amount, 'Added money', payment.orderId);
@@ -150,6 +161,17 @@ async function fulfil(payment, paymentId) {
   }
   return true;
 }
+
+// POST /api/billing/coupon { code, planId } — check a coupon before paying
+router.post(
+  '/billing/coupon',
+  asyncH(async (req, res) => {
+    const plan = planById(req.body?.planId);
+    if (!plan) return err(res, 400, 'Please choose a plan');
+    const c = await applyCoupon(req.user, req.body?.code, plan);
+    res.json({ ok: true, code: c.coupon.code, description: c.coupon.description || '', discount: c.discountRupees, price: plan.price, finalPrice: c.finalRupees });
+  })
+);
 
 // POST /api/billing/verify { orderId, paymentId, signature } — called by the app after Razorpay checkout
 router.post(
@@ -174,9 +196,17 @@ router.post(
   asyncH(async (req, res) => {
     const plan = planById(req.body?.planId);
     if (!plan) return err(res, 400, 'Please choose a plan');
-    const u = await changeWallet(req.user._id, -plan.price * 100, `Premium — ${plan.title}`, plan.id);
+    let price = plan.price;
+    let c = null;
+    if (req.body?.coupon) {
+      c = await applyCoupon(req.user, req.body.coupon, plan);
+      price = c.finalRupees;
+    }
+    const ref = `wallet_${Date.now()}`;
+    const u = await changeWallet(req.user._id, -price * 100, `Premium — ${plan.title}${c ? ` (${c.coupon.code})` : ''}`, plan.id);
     if (!u) return err(res, 402, 'Not enough wallet balance');
     await activatePlan(u, plan);
+    if (c) await recordCouponUse(c.coupon._id, u._id, ref, c.discountRupees).catch(() => {});
     res.json({ ok: true, user: u.toPublic(), wallet: u.walletBalance });
   })
 );
