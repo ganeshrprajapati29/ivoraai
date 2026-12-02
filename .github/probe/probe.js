@@ -21,7 +21,7 @@ call.on('track-started', ({ participant, track, type }) => {
     const a = document.getElementById('a'); a.srcObject = new MediaStream([track]); a.play().then(() => log('audio play ok')).catch((e) => log('audio play FAILED', e.message));
     const ctx = new AudioContext(); const src = ctx.createMediaStreamSource(new MediaStream([track])); const an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
     const buf = new Float32Array(an.fftSize);
-    setInterval(() => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const rms = Math.sqrt(s / buf.length); window.maxLevel = Math.max(window.maxLevel, rms); window.levels.push(+rms.toFixed(4)); }, 250);
+    setInterval(() => { if (window.levels.length % 20 === 0) log('remote track', { enabled: track.enabled, muted: track.muted, state: track.readyState }); an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const rms = Math.sqrt(s / buf.length); window.maxLevel = Math.max(window.maxLevel, rms); window.levels.push(+rms.toFixed(4)); }, 250);
   }
   if (participant && !participant.local && track.kind === 'video') { document.getElementById('v').srcObject = new MediaStream([track]); }
 });
