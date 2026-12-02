@@ -45,7 +45,7 @@ http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' });
     await b.close(); process.exit(0);
   }
   await p.evaluate((u) => window.go(u), url);
-  for (const s of [5, 15, 30]) { await p.waitForTimeout(s === 5 ? 5000 : s === 15 ? 10000 : 15000); console.log(`SNAPSHOT ${s}s`, JSON.stringify(await p.evaluate(() => window.snap()))); }
+  for (const s of [5, 15, 30, 45]) { await p.waitForTimeout(s === 5 ? 5000 : s === 15 ? 10000 : 15000); console.log(`SNAPSHOT ${s}s`, JSON.stringify(await p.evaluate(() => window.snap()))); }
   await p.screenshot({ path: 'room.png' });
   console.log('DAILY REMOTE LEVEL', JSON.stringify(await p.evaluate(() => ({ max: window.dailyMax, loudSamples: window.dailyLoud }))));
   console.log('NETWORK', JSON.stringify(await p.evaluate(() => window.rtp())).slice(0, 400));
