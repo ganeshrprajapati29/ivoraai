@@ -45,6 +45,8 @@ jobs:
           $SSH "$TARGET" "docker exec -i ivora-backend-1 sh -c 'cat > /app/.probe-start.js && node /app/.probe-start.js ${{ inputs.tutor }} \"${{ inputs.voice }}\" \"${{ inputs.ttsmodel }}\"; rm -f /app/.probe-start.js'" < .github/probe/start-session.js | tee start.txt
           ROOM=$(grep '^ROOM_JSON=' start.txt | sed 's/^ROOM_JSON=//' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("roomUrl",""))')
           echo "ROOM=$ROOM" >> $GITHUB_ENV
+          SID=$(grep '^ROOM_JSON=' start.txt | sed 's/^ROOM_JSON=//' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("sessionId",""))')
+          echo "SID=$SID" >> $GITHUB_ENV
       - name: Join like the app and listen
         if: env.ROOM != ''
         run: |
@@ -52,6 +54,11 @@ jobs:
           sox hello.wav -r 48000 hello48.wav pad 3 8 2>/dev/null || cp hello.wav hello48.wav
           npm i --no-save --silent playwright@1.49.1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           node .github/probe/probe.js "$ROOM" "$PWD/hello48.wav"
+      - name: What Simli heard and said
+        if: env.SID != ''
+        run: |
+          sleep 5
+          $SSH "$TARGET" "docker exec -i ivora-backend-1 sh -c 'cat > /app/.probe-start.js && node /app/.probe-start.js transcript $SID; rm -f /app/.probe-start.js'" < .github/probe/start-session.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

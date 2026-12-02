@@ -25,7 +25,10 @@ call.on('track-started', ({ participant, track, type }) => {
   }
   if (participant && !participant.local && track.kind === 'video') { document.getElementById('v').srcObject = new MediaStream([track]); }
 });
-window.go = async (u) => { try { await call.join({ url: u, userName: 'Probe', startVideoOff: true, startAudioOff: false }); log('JOINED', Object.values(call.participants()).map(sum)); } catch (e) { log('JOIN FAILED', e && (e.errorMsg || e.message || e)); } };
+window.dailyMax = 0; window.dailyLoud = 0;
+call.on('remote-participants-audio-level', (e) => { for (const v of Object.values(e.participantsAudioLevel || {})) { window.dailyMax = Math.max(window.dailyMax, v); if (v > 0.02) window.dailyLoud++; } });
+window.go = async (u) => { try { await call.join({ url: u, userName: 'Probe', startVideoOff: true, startAudioOff: false }); log('JOINED', Object.values(call.participants()).map(sum)); try { await call.startRemoteParticipantsAudioLevelObserver(250); log('level observer on'); } catch (e) { log('observer failed', e.message); } } catch (e) { log('JOIN FAILED', e && (e.errorMsg || e.message || e)); } };
+window.rtp = async () => { try { const st = await call.getNetworkStats(); return st.stats && st.stats.latest; } catch (e) { return String(e); } };
 window.snap = () => Object.values(call.participants()).map(sum);
 </script></body></html>`;
 http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end(page); }).listen(5111, async () => {
@@ -44,6 +47,8 @@ http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' });
   await p.evaluate((u) => window.go(u), url);
   for (const s of [5, 15, 30]) { await p.waitForTimeout(s === 5 ? 5000 : s === 15 ? 10000 : 15000); console.log(`SNAPSHOT ${s}s`, JSON.stringify(await p.evaluate(() => window.snap()))); }
   await p.screenshot({ path: 'room.png' });
+  console.log('DAILY REMOTE LEVEL', JSON.stringify(await p.evaluate(() => ({ max: window.dailyMax, loudSamples: window.dailyLoud }))));
+  console.log('NETWORK', JSON.stringify(await p.evaluate(() => window.rtp())).slice(0, 400));
   const r = await p.evaluate(() => ({ max: window.maxLevel, samples: window.levels.length, loud: window.levels.filter((x) => x > 0.01).length, tail: window.levels.slice(-40) }));
   console.log('TUTOR AUDIO LEVEL', JSON.stringify(r));
   await b.close(); process.exit(0);

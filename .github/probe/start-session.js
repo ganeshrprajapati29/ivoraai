@@ -4,6 +4,12 @@ const mongoose = require('mongoose');
 const { config } = require('./src/config');
 (async () => {
   await mongoose.connect(config.mongoUri);
+  if (process.argv[2] === 'transcript') {
+    await require('./src/services/keys').loadKeys();
+    const r = await fetch(`${config.simli.apiUrl}/auto/transcript/${process.argv[3]}`, { headers: { 'api-key': config.simli.apiKey, 'x-simli-api-key': config.simli.apiKey } });
+    console.log('TRANSCRIPT ' + r.status + ' ' + (await r.text()).slice(0, 3000));
+    process.exit(0);
+  }
   await require('./src/services/keys').loadKeys();
   await require('./src/services/settings').reloadSettings();
   const t = require('./src/services/tutors').getTutor(process.argv[2] || 'meera');
