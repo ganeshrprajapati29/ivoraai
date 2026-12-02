@@ -39,7 +39,7 @@ const base = [
     style: 'Confident corporate trainer. Focuses on professional English, interviews and workplace communication.',
     color: '#22A6D8',
     get autoFace() { return env.SIMLI_FACE_MALE_1_ID || 'dd10cb5a-d31d-4f12-b69f-6db3383c006e'; },
-    get autoVoice() { return env.SIMLI_VOICE_ARJUN_ID || '638efaaa-4d0c-442e-b701-3fae16aad012'; }, // Cartesia "Indian Man"
+    get autoVoice() { return env.SIMLI_VOICE_ARJUN_ID || '7f423809-0011-4658-ba48-a411f5e516ba'; }, // Cartesia "Hindi Narrator Man" (Indian-accented English)
   },
   {
     id: 'kabir',
@@ -50,7 +50,7 @@ const base = [
     style: 'Energetic and funny, uses everyday slang and pop culture, keeps things light.',
     color: '#8B1CFF',
     get autoFace() { return env.SIMLI_FACE_MALE_2_ID || '7e74d6e7-d559-4394-bd56-4923a3ab75ad'; },
-    get autoVoice() { return env.SIMLI_VOICE_KABIR_ID || '638efaaa-4d0c-442e-b701-3fae16aad012'; }, // Cartesia "Indian Man"
+    get autoVoice() { return env.SIMLI_VOICE_KABIR_ID || 'ac7ee4fa-25db-420d-bfff-f590d740aeb2'; }, // Cartesia "Hindi Calm Man" (Indian-accented English)
   },
 ];
 const ids = base.map((t) => t.id);

@@ -7,6 +7,12 @@ const { settingsNow } = require('./settings');
 
 const base = () => config.simli.apiUrl;
 
+// Voice ids that Simli's Cartesia accepts but plays as silence (tested Dec 2026) → a working Indian-accented voice
+const SILENT_VOICES = {
+  '638efaaa-4d0c-442e-b701-3fae16aad012': '7f423809-0011-4658-ba48-a411f5e516ba', // "Indian Man" → "Hindi Narrator Man"
+  'bdab08ad-4137-4548-b9db-6142854c7525': 'ac7ee4fa-25db-420d-bfff-f590d740aeb2', // "Hindi Reporter Man" → "Hindi Calm Man"
+};
+
 /**
  * Starts a session. Returns { roomUrl, sessionId }.
  * @param {object} o faceId, voiceId, systemPrompt, firstMessage, maxSessionLength
@@ -16,7 +22,7 @@ async function startAutoSession(o) {
   const body = {
     faceId: o.faceId,
     ttsProvider: s.ttsProvider || 'Cartesia',
-    voiceId: o.voiceId,
+    voiceId: SILENT_VOICES[o.voiceId] || o.voiceId || '3b554273-4299-48b9-9aaf-eefd438e3941',
     systemPrompt: o.systemPrompt,
     firstMessage: o.firstMessage || null,
     maxSessionLength: Math.max(60, Math.round(o.maxSessionLength || s.maxSessionLength || 900)),
