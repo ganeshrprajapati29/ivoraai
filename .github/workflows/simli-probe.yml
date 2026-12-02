@@ -12,8 +12,11 @@ on:
         description: Voice id to try (empty = the tutor's voice)
         default: ''
       ttsmodel:
-        description: Voice model to try (empty = server setting)
+        description: Voice model to try (empty = server setting, none = leave out)
         default: ''
+      mic:
+        description: speak or silent
+        default: speak
 
 jobs:
   probe:
@@ -51,7 +54,8 @@ jobs:
         if: env.ROOM != ''
         run: |
           espeak-ng -v en-us -s 140 -w hello.wav "Hello. How are you today? My name is Ganesh. I want to practise English. Can you hear me?"
-          sox hello.wav -r 48000 hello48.wav pad 3 8 2>/dev/null || cp hello.wav hello48.wav
+          sudo apt-get install -y -qq sox >/dev/null
+          if [ "${{ inputs.mic }}" = silent ]; then sox -n -r 48000 -c 1 hello48.wav trim 0 60; else sox hello.wav -r 48000 hello48.wav pad 3 8; fi
           npm i --no-save --silent playwright@1.49.1 && npx playwright install --with-deps chromium >/dev/null 2>&1
           node .github/probe/probe.js "$ROOM" "$PWD/hello48.wav"
       - name: What Simli heard and said
