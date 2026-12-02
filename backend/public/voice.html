@@ -410,7 +410,9 @@ async function startAuto(session, micP) {
       call.on('track-started', ({ participant, track }) => {
         if (!participant || participant.local || track.kind !== 'audio') return;
         const ms = new MediaStream([track]);
-        out.srcObject = ms; out.play().catch(() => {});
+        out.srcObject = ms; out.volume = 1;
+        toApp({ type: 'audio' });
+        out.play().catch(() => { toast('Tap the screen to hear your tutor'); document.addEventListener('click', () => out.play().catch(() => {}), { once: true }); });
         state.aiLevel = analyser(ms);
         resolve();
       });
@@ -431,11 +433,19 @@ async function startAuto(session, micP) {
       state.transcript.push({ role, text }); addCaption(role, text);
       if (role === 'tutor') scheduleHint(text);
     });
-    call.on('participant-left', (e) => { if (joined && !e?.participant?.local && !state.ending) endChat('tutor_left'); });
+    call.on('participant-left', (e) => {
+    // Simli may use helper participants that come and go: end only when nobody else is left for a few seconds
+    if (!joined || e?.participant?.local || state.ending) return;
+    setTimeout(() => {
+      const others = Object.values(call.participants() || {}).filter((x) => !x.local);
+      if (!others.length && !state.ending) endChat('tutor_left');
+    }, 4000);
+  });
     call.on('left-meeting', () => { if (!state.ending) endChat('room_closed'); });
     call.on('error', (e) => { console.warn('[daily]', e); if (!state.ending) { cleanup(); overlay('Call disconnected', 'Please try again.', 'Go back'); } });
     await call.join({ url: session.auto.roomUrl, userName: 'Learner', startVideoOff: true, startAudioOff: false });
     joined = true;
+    toApp({ type: 'audio' });
     await voiceReady;
     $('orb').classList.remove('connecting'); $('orb').classList.add('idle');
     state.ctx?.resume?.();
@@ -469,7 +479,7 @@ async function endChat(reason = 'user') {
   if (!state.callId) return toApp({ type: 'closed' });
   const spoke = state.transcript.some((t) => t.role === 'user') || (state.auto && durationSeconds >= 20);
   overlay('Nice talking! 🎉', spoke ? 'Preparing your feedback…' : 'See you next time.');
-  try { await api(`/api/calls/${state.callId}/end`, { transcript: state.transcript, durationSeconds }); } catch (e) { console.warn(e); }
+  try { await api(`/api/calls/${state.callId}/end`, { transcript: state.transcript, durationSeconds, reason }); } catch (e) { console.warn(e); }
   toApp({ type: spoke ? 'ended' : 'closed', callId: state.callId, reason });
 }
 

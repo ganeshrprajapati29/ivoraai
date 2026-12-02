@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -74,6 +75,14 @@ class CallScreen extends StatefulWidget {
   State<CallScreen> createState() => _CallScreenState();
 }
 
+/// Sends call audio to the loudspeaker (Android otherwise plays WebView calls through the quiet earpiece).
+const _audio = MethodChannel('ivora/audio');
+Future<void> callSpeaker(bool on) async {
+  try {
+    await _audio.invokeMethod('speaker', on);
+  } catch (_) {}
+}
+
 class _CallScreenState extends State<CallScreen> {
   InAppWebViewController? _web;
   bool _done = false;
@@ -87,7 +96,18 @@ class _CallScreenState extends State<CallScreen> {
   @override
   void dispose() {
     WakelockPlus.disable();
+    callSpeaker(false);
     super.dispose();
+  }
+
+  /// Android may switch the route back when the tutor's audio starts, so set it a few times.
+  void _speakerOn() {
+    callSpeaker(true);
+    for (final ms in [800, 2500, 6000]) {
+      Future.delayed(Duration(milliseconds: ms), () {
+        if (mounted && !_done) callSpeaker(true);
+      });
+    }
   }
 
   void _onMessage(List<dynamic> args) {
@@ -95,6 +115,9 @@ class _CallScreenState extends State<CallScreen> {
     final msg = Map<String, dynamic>.from(args.first as Map);
     final nav = Navigator.of(context);
     switch (msg['type']) {
+      case 'audio':
+      case 'started':
+        _speakerOn();
       case 'ended':
         _done = true;
         context.read<AppState>().refreshMe().catchError((_) {});

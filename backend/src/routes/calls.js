@@ -109,7 +109,10 @@ router.post(
       auto = await simliAuto.startAutoSession({
         faceId: tutor.simliAutoFaceId,
         voiceId: tutor.simliVoiceId,
-        systemPrompt: buildTutorInstructions(user, scenario, { ...extra, autoEngine: true }).slice(0, 12000),
+        systemPrompt: (
+          buildTutorInstructions(user, scenario, { ...extra, autoEngine: true }) +
+          '\nYour words are spoken aloud in an Indian-English voice: write plain spoken sentences only — no emojis, lists, symbols or stage directions. Reply quickly and briefly. The learner has just joined: you speak first.'
+        ).slice(0, 12000),
         firstMessage: firstLine({ user, tutor, mode, scenario, lesson, audience, followUp: extra.followUp }),
         maxSessionLength: allowedSeconds + 15,
       });
@@ -225,6 +228,7 @@ router.post(
   asyncH(async (req, res) => {
     const call = await CallSession.findOne({ _id: req.params.id, user: req.user._id });
     if (!call) return res.status(404).json({ error: 'Call not found' });
+    console.log(`[calls] end ${call._id} engine=${call.engine || '-'} mode=${call.mode} after ${Number(req.body?.durationSeconds) || 0}s reason=${String(req.body?.reason || 'user').slice(0, 40)}`);
     if (call.status === 'ended' && call.feedback?.overallScore !== undefined) {
       return res.json({ call: serialise(call), user: req.user.toPublic() });
     }

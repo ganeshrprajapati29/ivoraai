@@ -7,6 +7,11 @@ flutter create --org com.ivoraai --project-name ivora_ai --platforms=android,ios
 flutter pub get
 rm -f test/widget_test.dart   # template test refers to the counter app
 
+# Our MainActivity: routes live-call audio to the loudspeaker (see native/MainActivity.kt)
+KT_DIR=android/app/src/main/kotlin/com/ivoraai/ivora_ai
+mkdir -p "$KT_DIR" && cp native/MainActivity.kt "$KT_DIR/MainActivity.kt"
+find android/app/src/main/java -name 'MainActivity.java' -delete 2>/dev/null || true
+
 # Newer Android Gradle Plugin rejects 'proguard-android.txt' used by some plugins (e.g. flutter_inappwebview).
 PUB_CACHE_DIR="${PUB_CACHE:-$HOME/.pub-cache}"
 find "$PUB_CACHE_DIR/hosted" -path '*/android/build.gradle*' -type f 2>/dev/null \

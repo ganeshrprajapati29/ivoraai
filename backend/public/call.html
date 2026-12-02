@@ -451,7 +451,9 @@ async function startDaily(url) {
       } else if (track.kind === 'audio') {
         const a = $('avatarAudio');
         a.srcObject = new MediaStream([track]);
-        a.play().catch(() => {});
+        a.volume = 1;
+        toApp({ type: 'audio' }); // app switches the sound to the loudspeaker
+        a.play().catch(() => tapToHear(a));
       }
     });
     setTimeout(resolve, 25000); // don't wait forever; audio may already be playing
@@ -471,17 +473,36 @@ async function startDaily(url) {
     addCaption(role, text);
     if (role === 'tutor' && text.endsWith('?')) scheduleHint(text);
   });
-  call.on('participant-left', (e) => { if (joined && !e?.participant?.local && !state.ending) endCall('avatar_stopped'); });
+  call.on('participant-left', (e) => {
+    // Simli may use helper participants that come and go: end only when nobody else is left for a few seconds
+    if (!joined || e?.participant?.local || state.ending) return;
+    setTimeout(() => {
+      const others = Object.values(call.participants() || {}).filter((x) => !x.local);
+      if (!others.length && !state.ending) endCall('avatar_stopped');
+    }, 4000);
+  });
   call.on('left-meeting', () => { if (!state.ending) endCall('room_closed'); });
   call.on('error', (e) => { console.warn('[daily]', e); if (!state.ending) { showError('Call disconnected', 'Please try again.'); toApp({ type: 'error', message: e?.errorMsg || 'room_error' }); } });
   call.on('network-connection', (e) => { if (e?.event === 'interrupted') $('topic').textContent = 'Reconnecting…'; });
 
   await call.join({ url, userName: 'Learner', startVideoOff: true, startAudioOff: false });
   joined = true;
+  toApp({ type: 'audio' });
   await faceReady;
   $('overlay').classList.add('hide');
   startTimer();
   toApp({ type: 'started', callId: state.callId });
+}
+
+// If the phone blocks sound until a tap, show one big button
+function tapToHear(a) {
+  if (document.getElementById('tapHear')) return;
+  const b = document.createElement('button');
+  b.id = 'tapHear';
+  b.textContent = '🔊 Tap to hear your tutor';
+  b.style.cssText = 'position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:50;padding:16px 26px;border:0;border-radius:40px;font:600 17px Lexend,system-ui;color:#fff;background:linear-gradient(120deg,#19C3FF,#8B1CFF);box-shadow:0 10px 30px rgba(0,0,0,.25)';
+  b.onclick = () => { a.play().catch(() => {}); toApp({ type: 'audio' }); b.remove(); };
+  document.body.appendChild(b);
 }
 
 // Any other room provider: show the room page itself under our header and controls
@@ -618,7 +639,7 @@ async function endCall(reason = 'user') {
 
   if (!state.callId) return toApp({ type: 'closed' });
   try {
-    await api(`/api/calls/${state.callId}/end`, { transcript: state.transcript, durationSeconds });
+    await api(`/api/calls/${state.callId}/end`, { transcript: state.transcript, durationSeconds, reason });
   } catch (e) { console.warn('end failed', e); }
   toApp({ type: state.mode === 'onboarding' ? 'onboarded' : 'ended', callId: state.callId, reason });
 }
