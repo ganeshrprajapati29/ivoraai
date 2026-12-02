@@ -763,7 +763,7 @@
           <select class="input" id="engine" style="width:200px"><option value="simli_auto">Simli Auto</option><option value="realtime">OpenAI Realtime</option></select></div>
         <form class="form cols" id="saF" style="margin-top:12px">
           <label class="field"><span>Voice provider</span><select class="input" name="ttsProvider">${['Cartesia', 'ElevenLabs', 'Inworld'].map((v) => `<option ${v === sa.ttsProvider ? 'selected' : ''}>${v}</option>`).join('')}</select><small class="faint">Cartesia needs no extra key</small></label>
-          <label class="field"><span>Voice model</span><input class="input" name="ttsModel" value="${esc(sa.ttsModel || '')}"></label>
+          <label class="field"><span>Voice model (not for Cartesia)</span><input class="input" name="ttsModel" value="${esc(sa.ttsModel || '')}"><small class="faint">Leave empty with Cartesia</small></label>
           <label class="field"><span>Lip-sync model</span><input class="input" name="model" value="${esc(sa.model || 'fasttalk')}"><small class="faint">fasttalk = lowest delay</small></label>
           <label class="field"><span>End call after silence (seconds)</span><input class="input" type="number" name="maxIdleTime" value="${esc(sa.maxIdleTime || 300)}"></label>
           <label class="field"><span>Own LLM model (only with an LLM key)</span><input class="input" name="llmModel" value="${esc(sa.llmModel || '')}"></label>

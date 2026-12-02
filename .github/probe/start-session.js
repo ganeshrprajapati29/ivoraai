@@ -15,7 +15,7 @@ const { config } = require('./src/config');
   const t = require('./src/services/tutors').getTutor(process.argv[2] || 'meera');
   const s = require('./src/services/settings').settingsNow().simliAuto || {};
   const body = {
-    faceId: t.simliAutoFaceId, ttsProvider: s.ttsProvider || 'Cartesia', ttsModel: process.argv[4] || s.ttsModel, voiceId: process.argv[3] || t.simliVoiceId,
+    faceId: t.simliAutoFaceId, ttsProvider: s.ttsProvider || 'Cartesia', ttsModel: process.argv[4] || ((s.ttsProvider || 'Cartesia') !== 'Cartesia' && s.ttsModel) || 'none', voiceId: process.argv[3] || t.simliVoiceId,
     systemPrompt: `You are ${t.name}, a friendly Indian English teacher. Keep every reply to one short sentence.`,
     firstMessage: `Hello! I am ${t.name} from Ivora AI. Can you hear me clearly?`,
     maxSessionLength: 90, maxIdleTime: 60, language: s.language || 'en', createTranscript: true, model: s.model,

@@ -96,7 +96,7 @@ function defaults() {
     // Simli Auto (engine = simli_auto). Faces and voices per tutor are under tutors.<id>.simliAutoFaceId / simliVoiceId.
     simliAuto: {
       ttsProvider: env.SIMLI_TTS_PROVIDER || 'Cartesia',
-      ttsModel: env.SIMLI_TTS_MODEL || 'sonic-turbo-2025-03-07',
+      ttsModel: env.SIMLI_TTS_MODEL || '', // only for ElevenLabs / Inworld (Cartesia picks its own)
       model: env.SIMLI_MODEL || 'fasttalk', // lip-sync model
       maxSessionLength: Number(env.SIMLI_MAX_SESSION_LENGTH || 1800),
       maxIdleTime: Number(env.SIMLI_MAX_IDLE_TIME || 300),

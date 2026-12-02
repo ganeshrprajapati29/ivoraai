@@ -25,7 +25,7 @@ const CATALOG = [
       ['SIMLI_VOICE_ARJUN_ID', 'Voice — Arjun', 'text', { def: '638efaaa-4d0c-442e-b701-3fae16aad012', hint: 'Cartesia "Indian Man"' }],
       ['SIMLI_VOICE_KABIR_ID', 'Voice — Kabir', 'text', { def: '638efaaa-4d0c-442e-b701-3fae16aad012', hint: 'Cartesia "Indian Man"' }],
       ['SIMLI_TTS_PROVIDER', 'Voice provider', 'select', { options: ['Cartesia', 'ElevenLabs', 'Inworld'], def: 'Cartesia' }],
-      ['SIMLI_TTS_MODEL', 'Voice model', 'text', { def: 'sonic-turbo-2025-03-07' }],
+      ['SIMLI_TTS_MODEL', 'Voice model (ElevenLabs / Inworld only)', 'text', { hint: 'Leave empty for Cartesia — a model name there makes the tutor silent' }],
       ['SIMLI_TTS_API_KEY', 'Voice provider key (ElevenLabs only)', S, {}],
       ['SIMLI_MODEL', 'Lip-sync model', 'text', { def: 'fasttalk' }],
       ['SIMLI_MAX_SESSION_LENGTH', 'Longest call (seconds)', 'number', { def: '1800' }],

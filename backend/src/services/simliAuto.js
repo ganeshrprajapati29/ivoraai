@@ -16,7 +16,6 @@ async function startAutoSession(o) {
   const body = {
     faceId: o.faceId,
     ttsProvider: s.ttsProvider || 'Cartesia',
-    ttsModel: s.ttsModel || 'sonic-turbo-2025-03-07',
     voiceId: o.voiceId,
     systemPrompt: o.systemPrompt,
     firstMessage: o.firstMessage || null,
@@ -26,6 +25,9 @@ async function startAutoSession(o) {
     createTranscript: s.createTranscript !== false,
   };
   if (s.model) body.model = s.model;
+  // Simli's bundled Cartesia voice picks its own model. Sending a model name (e.g. "sonic-turbo-2025-03-07") made the
+  // tutor completely silent in our tests, so a model is only sent for other voice providers (ElevenLabs etc.).
+  if (s.ttsModel && body.ttsProvider !== 'Cartesia') body.ttsModel = s.ttsModel;
   if (process.env.SIMLI_TTS_API_KEY) body.ttsAPIKey = process.env.SIMLI_TTS_API_KEY;
   if (process.env.SIMLI_LLM_API_KEY) {
     body.llmConfig = {
