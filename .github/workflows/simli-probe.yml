@@ -1,0 +1,54 @@
+name: Probe Simli call
+
+# Manual: starts one 90-second Simli Auto tutor with the live server keys, joins the room from a test browser that
+# "speaks" English, and reports what the tutor sends (participants, tracks, captions, audio loudness).
+on:
+  workflow_dispatch:
+    inputs:
+      tutor:
+        description: Tutor (ivora, meera, arjun, kabir)
+        default: meera
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      SSHPASS: ${{ secrets.VPS_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare SSH
+        run: |
+          sudo apt-get install -y -qq sshpass espeak-ng >/dev/null
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          PORT=${VPS_PORT:-22}
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          if [ -n "$VPS_SSH_KEY" ]; then
+            printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_vps && chmod 600 ~/.ssh/id_vps
+            echo "SSH=ssh -p $PORT -i $HOME/.ssh/id_vps -o BatchMode=yes" >> $GITHUB_ENV
+          else
+            echo "SSH=sshpass -e ssh -p $PORT -o PreferredAuthentications=password -o PubkeyAuthentication=no" >> $GITHUB_ENV
+          fi
+          echo "TARGET=${VPS_USER:-root}@$VPS_HOST" >> $GITHUB_ENV
+      - name: Start a Simli Auto session on the server
+        run: |
+          $SSH "$TARGET" "docker exec -i ivora-backend-1 sh -c 'cat > /tmp/probe-start.js && node /tmp/probe-start.js ${{ inputs.tutor }}; rm -f /tmp/probe-start.js'" < .github/probe/start-session.js | tee start.txt
+          ROOM=$(grep '^ROOM_JSON=' start.txt | sed 's/^ROOM_JSON=//' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("roomUrl",""))')
+          echo "ROOM=$ROOM" >> $GITHUB_ENV
+      - name: Join like the app and listen
+        if: env.ROOM != ''
+        run: |
+          espeak-ng -v en-us -s 140 -w hello.wav "Hello. How are you today? My name is Ganesh. I want to practise English. Can you hear me?"
+          sox hello.wav -r 48000 hello48.wav pad 3 8 2>/dev/null || cp hello.wav hello48.wav
+          npm i --no-save --silent playwright@1.49.1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          node .github/probe/probe.js "$ROOM" "$PWD/hello48.wav"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: room.png
+          if-no-files-found: ignore
