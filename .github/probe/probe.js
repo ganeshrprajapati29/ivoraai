@@ -49,7 +49,7 @@ http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' });
   await p.screenshot({ path: 'room.png' });
   console.log('DAILY REMOTE LEVEL', JSON.stringify(await p.evaluate(() => ({ max: window.dailyMax, loudSamples: window.dailyLoud }))));
   console.log('NETWORK', JSON.stringify(await p.evaluate(() => window.rtp())).slice(0, 400));
-  const r = await p.evaluate(() => ({ max: window.maxLevel, samples: window.levels.length, loud: window.levels.filter((x) => x > 0.01).length, tail: window.levels.slice(-40) }));
+  const r = await p.evaluate(() => ({ max: window.maxLevel, samples: window.levels.length, loud: window.levels.filter((x) => x > 0.01).length, loudAt: window.levels.map((x, i) => x > 0.01 ? (i / 4).toFixed(1) + 's' : null).filter(Boolean) }));
   console.log('TUTOR AUDIO LEVEL', JSON.stringify(r));
   await b.close(); process.exit(0);
 });
