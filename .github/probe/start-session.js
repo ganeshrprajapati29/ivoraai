@@ -20,6 +20,8 @@ const { config } = require('./src/config');
     firstMessage: `Hello! I am ${t.name} from Ivora AI. Can you hear me clearly?`,
     maxSessionLength: 90, maxIdleTime: 60, language: s.language || 'en', createTranscript: true, model: s.model,
   };
+  for (const k of Object.keys(body)) if (body[k] === 'none') delete body[k];
+  if (process.env.PROBE_DROP) for (const k of process.env.PROBE_DROP.split(',')) delete body[k];
   console.log('REQUEST=' + JSON.stringify({ ...body, systemPrompt: '…' }));
   const r = await fetch(`${config.simli.apiUrl}/auto/start/configurable`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-simli-api-key': config.simli.apiKey || '' }, body: JSON.stringify(body),
