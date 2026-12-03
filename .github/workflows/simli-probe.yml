@@ -18,6 +18,9 @@ on:
         description: speak or silent
         default: speak
 
+permissions:
+  contents: write
+
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -57,7 +60,15 @@ jobs:
           sudo apt-get install -y -qq sox >/dev/null
           if [ "${{ inputs.mic }}" = silent ]; then sox -n -r 48000 -c 1 hello48.wav trim 0 60; else sox hello.wav -r 48000 hello48.wav pad 2 30; fi
           npm i --no-save --silent playwright@1.49.1 && npx playwright install --with-deps chromium >/dev/null 2>&1
-          node .github/probe/probe.js "$ROOM" "$PWD/hello48.wav"
+          node .github/probe/probe.js "$ROOM" "$PWD/hello48.wav" "${{ inputs.tutor }}-$(echo '${{ inputs.voice }}' | cut -c1-8)"
+      - name: Save frames to the probe-shots branch
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          git config user.name ivora-bot; git config user.email bot@ivoraai.io
+          git fetch -q origin probe-shots && git checkout -q -B probe-shots origin/probe-shots || git checkout -q --orphan probe-shots
+          git rm -rq --cached . >/dev/null 2>&1 || true
+          git add -f shots/*.jpg && git commit -qm "probe frames ${{ inputs.tutor }}" && git push -q origin HEAD:probe-shots
       - name: What Simli heard and said
         if: env.SID != ''
         run: |

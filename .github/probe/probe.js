@@ -23,7 +23,22 @@ call.on('track-started', ({ participant, track, type }) => {
     const buf = new Float32Array(an.fftSize);
     setInterval(() => { if (window.levels.length % 20 === 0) log('remote track', { enabled: track.enabled, muted: track.muted, state: track.readyState }); an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const rms = Math.sqrt(s / buf.length); window.maxLevel = Math.max(window.maxLevel, rms); window.levels.push(+rms.toFixed(4)); }, 250);
   }
-  if (participant && !participant.local && track.kind === 'video') { document.getElementById('v').srcObject = new MediaStream([track]); }
+  if (participant && !participant.local && track.kind === 'video') {
+    const v = document.getElementById('v'); v.srcObject = new MediaStream([track]); v.play().catch(() => {});
+    // grab frames while the tutor greets, to see whether the face really moves
+    window.frames_ = []; window.diffs = [];
+    const c = document.createElement('canvas'); let prev = null;
+    let n = 0; const iv = setInterval(() => {
+      if (!v.videoWidth) return;
+      c.width = v.videoWidth; c.height = v.videoHeight; const g = c.getContext('2d'); g.drawImage(v, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      if (prev) { let sum = 0; for (let i = 0; i < d.length; i += 16) sum += Math.abs(d[i] - prev[i]); window.diffs.push(+(sum / (d.length / 16)).toFixed(2)); }
+      prev = d.slice();
+      if (n % 3 === 0 && window.frames_.length < 6) window.frames_.push(c.toDataURL('image/jpeg', 0.8));
+      if (++n > 40) clearInterval(iv);
+    }, 150);
+    log('video size', { w: track.getSettings().width, h: track.getSettings().height, fps: track.getSettings().frameRate });
+  }
 });
 window.dailyMax = 0; window.dailyLoud = 0;
 call.on('remote-participants-audio-level', (e) => { for (const v of Object.values(e.participantsAudioLevel || {})) { window.dailyMax = Math.max(window.dailyMax, v); if (v > 0.02) window.dailyLoud++; } });
@@ -51,5 +66,10 @@ http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' });
   console.log('NETWORK', JSON.stringify(await p.evaluate(() => window.rtp())).slice(0, 400));
   const r = await p.evaluate(() => ({ max: window.maxLevel, samples: window.levels.length, loud: window.levels.filter((x) => x > 0.01).length, loudAt: window.levels.map((x, i) => x > 0.01 ? (i / 4).toFixed(1) + 's' : null).filter(Boolean) }));
   console.log('TUTOR AUDIO LEVEL', JSON.stringify(r));
+  const fr = await p.evaluate(() => ({ frames: window.frames_ || [], diffs: window.diffs || [] }));
+  console.log('VIDEO MOTION (mean pixel change between frames 150ms apart)', JSON.stringify(fr.diffs));
+  const tag = process.argv[4] || 'probe';
+  fs.mkdirSync('shots', { recursive: true });
+  fr.frames.forEach((d, i) => fs.writeFileSync(`shots/${tag}-${i}.jpg`, Buffer.from(d.split(',')[1], 'base64')));
   await b.close(); process.exit(0);
 });
