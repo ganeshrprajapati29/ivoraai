@@ -149,10 +149,14 @@ class IvoraVoice {
         _heard = r.recognizedWords;
         partial.value = r.recognizedWords;
       },
-      localeId: 'en_IN',
-      listenFor: const Duration(seconds: 30),
-      pauseFor: const Duration(seconds: 4),
-      listenOptions: stt.SpeechListenOptions(partialResults: true, cancelOnError: true, listenMode: stt.ListenMode.dictation),
+      listenOptions: stt.SpeechListenOptions(
+        localeId: 'en_IN',
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 4),
+        partialResults: true,
+        cancelOnError: true,
+        listenMode: stt.ListenMode.dictation,
+      ),
     );
     recording.value = true;
     return true;

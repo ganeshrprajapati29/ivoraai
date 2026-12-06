@@ -60,7 +60,7 @@ class _PlacementScreenState extends State<PlacementScreen> {
     final why = '${q['explain'] ?? ''}'.replaceAll(RegExp(r'\(.*?\)'), '');
     IvoraVoice.instance.say(ok
         ? 'Correct! Well done. $why'
-        : 'Not quite. The right answer is: ${right != null ? options[right] : ''}. $why');
+        : 'Not quite. The right answer is: ${options[right]}. $why');
   }
 
   Future<void> _next() async {
