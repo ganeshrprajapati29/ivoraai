@@ -52,12 +52,17 @@ function defaults() {
       coupons: b(env.FEATURE_COUPONS, true),
       roleplay: b(env.FEATURE_ROLEPLAY, true),
       hindiHelp: b(env.FEATURE_HINDI_HELP, true),
+      chat: b(env.FEATURE_CHAT, true),
+      quiz: b(env.FEATURE_QUIZ, true),
     },
     limits: {
       freeDailyMinutes: n(env.FREE_DAILY_MINUTES, 5),
       premiumDailyMinutes: n(env.PREMIUM_DAILY_MINUTES, 60),
       maxCallSeconds: n(env.MAX_CALL_SECONDS, 900),
       welcomeCallSeconds: n(env.WELCOME_CALL_SECONDS, 420),
+      chatFreeDaily: n(env.CHAT_FREE_DAILY, 40), // text-chat messages per day
+      chatPremiumDaily: n(env.CHAT_PREMIUM_DAILY, 400),
+      quizXpDailyCap: n(env.QUIZ_XP_DAILY_CAP, 300),
     },
     plans: [
       { id: 'monthly', title: 'Monthly', days: 30, price: n(env.PLAN_MONTHLY_PRICE, 499), note: 'Billed every month', badge: '', active: true },

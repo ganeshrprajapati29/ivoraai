@@ -16,6 +16,8 @@ class ApiException implements Exception {
 
 class Api {
   String? token;
+  // One shared connection pool: no new TLS handshake for every request → noticeably faster screens
+  final http.Client _c = http.Client();
   void Function()? onUnauthorized;
 
   Uri _u(String path) => Uri.parse('${AppConfig.apiBaseUrl}$path');
@@ -27,16 +29,16 @@ class Api {
 
   Future<Map<String, dynamic>> get(String path) => AppConfig.demo
       ? DemoBackend.instance.handle('GET', path, null)
-      : _send(() => http.get(_u(path), headers: _headers));
+      : _send(() => _c.get(_u(path), headers: _headers));
   Future<Map<String, dynamic>> post(String path, [Map<String, dynamic>? body]) => AppConfig.demo
       ? DemoBackend.instance.handle('POST', path, body)
-      : _send(() => http.post(_u(path), headers: _headers, body: jsonEncode(body ?? {})));
+      : _send(() => _c.post(_u(path), headers: _headers, body: jsonEncode(body ?? {})));
   Future<Map<String, dynamic>> patch(String path, Map<String, dynamic> body) => AppConfig.demo
       ? DemoBackend.instance.handle('PATCH', path, body)
-      : _send(() => http.patch(_u(path), headers: _headers, body: jsonEncode(body)));
+      : _send(() => _c.patch(_u(path), headers: _headers, body: jsonEncode(body)));
   Future<Map<String, dynamic>> delete(String path) => AppConfig.demo
       ? DemoBackend.instance.handle('DELETE', path, null)
-      : _send(() => http.delete(_u(path), headers: _headers));
+      : _send(() => _c.delete(_u(path), headers: _headers));
 
   /// Multipart upload (photo, voice recording).
   Future<Map<String, dynamic>> postFile(String path, String field, String filePath, [Map<String, String>? fields]) {
@@ -45,7 +47,7 @@ class Api {
       if (token != null) req.headers['Authorization'] = 'Bearer $token';
       if (fields != null) req.fields.addAll(fields);
       req.files.add(await http.MultipartFile.fromPath(field, filePath, contentType: _mime(filePath)));
-      return http.Response.fromStream(await req.send());
+      return http.Response.fromStream(await _c.send(req));
     });
   }
 

@@ -8,6 +8,8 @@ const CallSession = require('../models/CallSession');
 const { LessonProgress, Certificate } = require('../models/Learning');
 const { Payment, WalletTxn } = require('../models/Billing');
 const { Vocab } = require('../models/Vocab');
+const { QuizQuestion, QuizProgress } = require('../models/Quiz');
+const { ChatThread, ChatMessage } = require('../models/Chat');
 const { AuditLog, Broadcast } = require('../models/Admin');
 const notifyMod = require('../services/notify');
 const content = require('../services/content');
@@ -52,6 +54,23 @@ const RESOURCES = {
     model: C.ScenarioDoc, label: 'Role-play scenarios', icon: 'theater', group: 'Learning', role: 'editor', key: 'key', after: content.refresh,
     fields: [F('key', 'Key', 'text', { required: true, help: 'Unique id, e.g. job_interview' }), F('title', 'Title', 'text', { required: true }), F('subtitle', 'Subtitle'), F('emoji', 'Emoji'), levelSel, F('brief', 'Instructions for the AI tutor', 'textarea', { rows: 6 }), F('image', 'Image', 'image'), F('premium', 'Premium only', 'bool'), order, active],
     list: ['emoji', 'title', 'level', 'premium', 'active'], search: ['title', 'key'], sort: { order: 1 },
+  },
+  'quiz-questions': {
+    model: QuizQuestion, label: 'Quiz questions', icon: 'target', group: 'Learning', role: 'editor',
+    fields: [F('type', 'Type', 'select', { options: ['mcq', 'fill', 'translate', 'order'], default: 'mcq', help: 'order = learner puts the words of “Sentence” in order' }), F('level', 'Level', 'select', { options: ['beginner', 'elementary', 'intermediate', 'advanced'], default: 'beginner' }), F('topic', 'Topic', 'select', { options: ['grammar', 'vocabulary', 'idioms', 'daily', 'office', 'mistakes'], default: 'grammar' }), F('question', 'Question', 'textarea', { required: true, help: 'Use ___ for a blank' }), F('options', 'Options', 'list', { help: 'One per line (4 is best). Not needed for “order”.' }), F('answer', 'Correct option number (0 = first)', 'number', { default: 0 }), F('sentence', 'Sentence (for “order”)'), F('explain', 'Explanation', 'textarea'), active, F('ai', 'Written by AI', 'bool', { readonly: true }), F('asked', 'Asked', 'number', { readonly: true }), F('correct', 'Answered right', 'number', { readonly: true })],
+    list: ['question', 'topic', 'level', 'asked', 'correct', 'active'], search: ['question', 'explain'], filters: { topic: ['grammar', 'vocabulary', 'idioms', 'daily', 'office', 'mistakes'], level: ['beginner', 'elementary', 'intermediate', 'advanced'] }, sort: { createdAt: -1 },
+  },
+  'quiz-progress': {
+    model: QuizProgress, label: 'Quiz answers (revision boxes)', icon: 'target', group: 'Learning', ro: true,
+    fields: [F('user', 'Learner', 'user'), F('box', 'Box (0–5)', 'number'), F('right', 'Right', 'number'), F('wrong', 'Wrong', 'number'), F('due', 'Next revision', 'datetime'), F('lastAt', 'Last answered', 'datetime')], list: ['user', 'box', 'right', 'wrong', 'due'], search: [], sort: { lastAt: -1 },
+  },
+  'chat-threads': {
+    model: ChatThread, label: 'Text chats', icon: 'mic', group: 'Learning', ro: true,
+    fields: [F('user', 'Learner', 'user'), F('mode', 'Mode'), F('title', 'Title'), F('count', 'Messages', 'number'), F('corrections', 'Corrections', 'number'), F('lastText', 'Last message'), F('lastAt', 'Last', 'datetime')], list: ['user', 'title', 'count', 'corrections', 'lastAt'], search: ['title', 'mode'], filters: { mode: ['free', 'grammar', 'translate', 'interview', 'vocab', 'roleplay'] }, sort: { lastAt: -1 },
+  },
+  'chat-messages': {
+    model: ChatMessage, label: 'Chat messages', icon: 'mic', group: 'Learning', ro: true,
+    fields: [F('user', 'Learner', 'user'), F('role', 'From'), F('text', 'Text', 'textarea'), F('createdAt', 'At', 'datetime')], list: ['user', 'role', 'text', 'createdAt'], search: ['text'], filters: { role: ['user', 'tutor'] }, sort: { createdAt: -1 },
   },
   audiences: {
     model: C.AudienceDoc, label: 'Voice chat modes', icon: 'mic', group: 'Learning', role: 'editor', key: 'key', after: content.refresh,

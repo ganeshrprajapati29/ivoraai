@@ -843,6 +843,9 @@
           <label class="field"><span>Premium — minutes per day</span><input class="input" type="number" name="premiumDailyMinutes" value="${s.limits.premiumDailyMinutes}"></label>
           <label class="field"><span>Longest single call (seconds)</span><input class="input" type="number" name="maxCallSeconds" value="${s.limits.maxCallSeconds}"></label>
           <label class="field"><span>Free welcome call (seconds)</span><input class="input" type="number" name="welcomeCallSeconds" value="${s.limits.welcomeCallSeconds}"></label>
+          <label class="field"><span>Text chat — free messages per day</span><input class="input" type="number" name="chatFreeDaily" value="${s.limits.chatFreeDaily ?? 40}"></label>
+          <label class="field"><span>Text chat — Premium messages per day</span><input class="input" type="number" name="chatPremiumDaily" value="${s.limits.chatPremiumDaily ?? 400}"></label>
+          <label class="field"><span>Quiz — most XP per day</span><input class="input" type="number" name="quizXpDailyCap" value="${s.limits.quizXpDailyCap ?? 300}"></label>
           ${can('admin') ? '<button class="btn primary">Save limits</button>' : ''}</form></div>
         <div class="card" id="sec-referral"><header><h2>Wallet & referrals</h2></header><form class="form" id="refF">
           <label class="field"><span>Wallet top-up buttons (₹, comma separated)</span><input class="input" name="topups" value="${esc(s.topups.join(', '))}"></label>
@@ -871,7 +874,7 @@
   VIEWS.settings = async () => {
     await loadSettings();
     const s = S.settings;
-    const F = { videoCall: 'Video calls with tutors', voiceChat: 'Voice chat (ChatGPT style)', roleplay: 'Role-play scenarios', lessons: 'Lessons & quizzes', vocab: 'My words (vocabulary)', leaderboard: 'Weekly leaderboard', badges: 'Badges', dailyChallenge: 'Daily speaking challenge', wordOfDay: 'Word of the day', banners: 'Home banners', referral: 'Invite friends', payments: 'Premium payments (Razorpay)', coupons: 'Coupon codes', wallet: 'Wallet', helpDesk: 'Help desk (tickets)', hindiHelp: 'Hindi help in calls' };
+    const F = { videoCall: 'Video calls with tutors', voiceChat: 'Voice chat (ChatGPT style)', roleplay: 'Role-play scenarios', lessons: 'Lessons & quizzes', vocab: 'My words (vocabulary)', leaderboard: 'Weekly leaderboard', badges: 'Badges', dailyChallenge: 'Daily speaking challenge', wordOfDay: 'Word of the day', banners: 'Home banners', referral: 'Invite friends', payments: 'Premium payments (Razorpay)', coupons: 'Coupon codes', wallet: 'Wallet', helpDesk: 'Help desk (tickets)', hindiHelp: 'Hindi help in calls', chat: 'Text chat with tutor', quiz: 'Quiz zone (adaptive + revision)' };
     $('#page').innerHTML = `${readOnly()}
       <div class="card" id="sec-announce"><header><h2>Maintenance & announcement</h2></header><form class="form" id="appF">
         <div class="setting"><div class="t"><b>Maintenance mode</b><small>Learners see the message below instead of the app's features. Admin console keeps working.</small></div>${tog('maintenance', s.app.maintenance)}</div>
@@ -946,7 +949,7 @@
     const row = (name, st, help) => `<div class="setting"><div class="t"><b>${name}</b><small>${esc(why[st] || help || '')}</small></div>${pill(st)}</div>`;
     $('#page').innerHTML = `<div class="grid g2">
       <div class="card"><header><h2>AI & services</h2><span class="muted small">${deep ? 'live check' : 'from recent calls'}</span></header>
-        ${row('OpenAI (brain, voice, feedback)', p.openai)}${row('Simli (video face)', p.simli)}${row('D-ID (video face)', p.did || 'not_configured')}
+        ${row('OpenAI (brain, voice, feedback)', p.openai)}${row('Simli (video face)', p.simli)}${row('D-ID (video face)', p.did || 'not_configured')}${row('AI brain fallback (chat, quiz)', p.brain || 'not_configured')}
         ${row('Firebase push', d.firebase.enabled ? 'ok' : 'not_configured', d.firebase.error)}${row('Redis cache', d.redis)}${row('MongoDB', d.db ? 'ok' : 'error')}</div>
       <div class="card"><header><h2>Keys in .env</h2></header>${Object.entries(d.env).map(([k, v]) => `<div class="setting"><div class="t"><code>${k}</code></div>${typeof v === 'boolean' ? (k === 'OTP_DEV_MODE' ? pill(v ? 'warn' : 'ok') : pill(v ? 'ok' : 'not_configured')) : `<span class="muted small">${esc(v || '—')}</span>`}</div>`).join('')}
         <p class="faint small">Keys live only on the server (.env, written from GitHub Secrets on deploy). They are never shown here.</p></div>
@@ -1165,7 +1168,7 @@
 
 
   // ---------- Server keys (.env) ----------
-  const svcLabel = { simli: 'Simli video tutor', openai: 'OpenAI', razorpay: 'Razorpay', otp: 'WhatsApp OTP', firebase: 'Firebase push', did: 'D-ID' };
+  const svcLabel = { simli: 'Simli video tutor', openai: 'OpenAI', razorpay: 'Razorpay', otp: 'WhatsApp OTP', firebase: 'Firebase push', did: 'D-ID', brain: 'AI brain (chat / quiz)' };
   const svcPill = (v) => {
     const t = String(v || 'not_configured');
     const cls = t.startsWith('ok') ? 'ok' : t === 'not_configured' ? '' : t.startsWith('dev') ? 'warn' : 'bad';

@@ -164,6 +164,16 @@ class IvoraVoice {
 
   bool get listening => _speech.isListening;
 
+  /// Stops listening and returns what was heard (for typing by voice in chat).
+  Future<String> stopListeningText() async {
+    try {
+      await _speech.stop();
+    } catch (_) {}
+    await Future.delayed(const Duration(milliseconds: 300));
+    recording.value = false;
+    return _heard.trim();
+  }
+
   /// Stops listening and scores what was heard against [expected] (word by word, on the server).
   Future<SpeechResult> stopListeningAndCheck(String expected) async {
     try {

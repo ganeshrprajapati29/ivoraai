@@ -20,6 +20,7 @@ const app = express();
 app.set('trust proxy', 1); // behind nginx / load balancer
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(cors());
+app.use(require('compression')({ threshold: 1024 })); // smaller JSON/HTML → faster app on mobile data
 app.use('/api/billing/webhook', express.raw({ type: '*/*', limit: '1mb' })); // Razorpay needs the raw body
 app.use(express.json({ limit: '2mb' }));
 const { getSettings } = require('./services/settings');
@@ -169,6 +170,8 @@ app.use('/api', billingRoutes);
 app.use('/api', learnRoutes);
 app.use('/api', callRoutes); // has the public /api/scenarios, so it goes before the auth-only user routes
 app.use('/api', engageRoutes);
+app.use('/api', require('./routes/chat'));
+app.use('/api', require('./routes/quiz'));
 app.use('/api', userRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));

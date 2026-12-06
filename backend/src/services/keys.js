@@ -60,6 +60,21 @@ const CATALOG = [
     ],
   },
   {
+    id: 'brain', title: 'AI brain — free fallbacks (chat, quiz, feedback)', icon: 'bolt', service: 'brain',
+    note: 'Text chat, fresh quiz questions, AI lessons and call feedback use OpenAI first, then Gemini, then Groq, then your own endpoint. Add ONE free key here (Gemini: aistudio.google.com/apikey · Groq: console.groq.com/keys) and everything works even without OpenAI credits.',
+    keys: [
+      ['GEMINI_API_KEY', 'Google Gemini API key (free tier)', S, { hint: 'aistudio.google.com → Get API key' }],
+      ['GEMINI_MODEL', 'Gemini model', 'text', { def: 'gemini-2.5-flash' }],
+      ['GROQ_API_KEY', 'Groq API key (free tier, very fast)', S, { hint: 'console.groq.com → API Keys. Also used for speech-to-text backup.' }],
+      ['GROQ_MODEL', 'Groq model', 'text', { def: 'llama-3.3-70b-versatile' }],
+      ['GROQ_STT_MODEL', 'Groq speech-to-text model', 'text', { def: 'whisper-large-v3-turbo' }],
+      ['OPENAI_CHAT_MODEL', 'OpenAI model for chat & quiz', 'text', { def: 'gpt-4o-mini' }],
+      ['LLM_BASE_URL', 'Other OpenAI-compatible URL', 'text', { hint: 'e.g. https://openrouter.ai/api/v1' }],
+      ['LLM_API_KEY', 'Other provider key', S, {}],
+      ['LLM_MODEL', 'Other provider model', 'text', {}],
+    ],
+  },
+  {
     id: 'razorpay', title: 'Payments — Razorpay', icon: 'money', service: 'razorpay',
     note: 'Test keys start with rzp_test_. Webhook URL: https://api.ivoraai.io/api/billing/webhook (events payment.captured, order.paid).',
     keys: [
@@ -147,7 +162,7 @@ const CATALOG = [
     note: 'Defaults for App settings → Features.',
     keys: [
       'VIDEO_CALL', 'VOICE_CHAT', 'ROLEPLAY', 'LESSONS', 'VOCAB', 'LEADERBOARD', 'BADGES', 'DAILY_CHALLENGE', 'WORD_OF_DAY',
-      'BANNERS', 'REFERRAL', 'PAYMENTS', 'COUPONS', 'WALLET', 'HELP_DESK', 'HINDI_HELP',
+      'BANNERS', 'REFERRAL', 'PAYMENTS', 'COUPONS', 'WALLET', 'HELP_DESK', 'HINDI_HELP', 'CHAT', 'QUIZ',
     ].map((f) => [`FEATURE_${f}`, f.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()), 'bool', { def: 'true' }]),
   },
 ];
@@ -307,6 +322,10 @@ async function serviceStatus() {
     did: deep.did || 'not_configured',
     razorpay: deep.razorpay || 'not_configured',
     otp: config.otp.devMode ? 'dev mode (no SMS sent)' : otpProblem ? 'not_configured' : 'ok',
+    brain: (() => {
+      const b = require('./llm').llmStatus().providers.filter((p) => !(p.id === 'openai' && deep.openai && deep.openai !== 'ok'));
+      return b.length ? `ok (${b.map((p) => p.id + (p.resting ? ' — resting' : '')).join(' → ')})` : 'not_configured';
+    })(),
     firebase: fb.enabled ? `ok (${fb.projectId})` : fb.error ? 'error' : 'not_configured',
   };
 }

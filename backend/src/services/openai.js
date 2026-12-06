@@ -211,28 +211,11 @@ Return strict JSON with this shape:
 }
 Give at most 6 corrections (most important first) and 5 newWords. Be fair: short answers mean lower fluency. Scores should reflect a ${user.level} learner honestly.`;
 
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${config.openai.apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: ai().feedbackModel || config.openai.feedbackModel,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: `Topic: ${scenario.title}\n\nConversation:\n${convo}` },
-      ],
-    }),
-    signal: AbortSignal.timeout(45000),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw providerError('openai', res.status, data);
-  }
-
   let fb = {};
   try {
-    fb = JSON.parse(data.choices?.[0]?.message?.content || '{}');
-  } catch {
+    fb = await require('./llm').chat({ system, user: `Topic: ${scenario.title}\n\nConversation:\n${convo}`, json: true, timeoutMs: 45000 });
+  } catch (e) {
+    if (e.code === 'AI_UNAVAILABLE') throw e;
     fb = {};
   }
   const arr = (a) => (Array.isArray(a) ? a : []);
@@ -259,31 +242,16 @@ Give at most 6 corrections (most important first) and 5 newWords. Be fair: short
 
 /** Two short sentences the learner could say next (shown as "Try saying" hints during a call). */
 async function suggestReplies({ user, tutorLine, lessonTitle }) {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${config.openai.apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: ai().feedbackModel || config.openai.feedbackModel,
-      response_format: { type: 'json_object' },
-      temperature: 0.7,
-      messages: [
-        {
-          role: 'system',
-          content: `A ${user.level} English learner is stuck answering their tutor${lessonTitle ? ` in a lesson about "${lessonTitle}"` : ''}. Return JSON {"hints": ["...", "..."]}: two natural replies they could say, 4-14 words each, at their level.`,
-        },
-        { role: 'user', content: `Tutor said: "${String(tutorLine).slice(0, 500)}"` },
-      ],
-    }),
-    signal: AbortSignal.timeout(15000),
+  const d = await require('./llm').chat({
+    system: `A ${user.level} English learner is stuck answering their tutor${lessonTitle ? ` in a lesson about "${lessonTitle}"` : ''}. Return JSON {"hints": ["...", "..."]}: two natural replies they could say, 4-14 words each, at their level.`,
+    user: `Tutor said: "${String(tutorLine).slice(0, 500)}"`,
+    json: true,
+    temperature: 0.7,
+    fast: true,
+    timeoutMs: 15000,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error('Hints unavailable');
-  try {
-    const h = JSON.parse(data.choices[0].message.content).hints;
-    return (Array.isArray(h) ? h : []).map(String).slice(0, 2);
-  } catch {
-    return [];
-  }
+  const h = d?.hints;
+  return (Array.isArray(h) ? h : []).map(String).slice(0, 2);
 }
 
-module.exports = { createRealtimeClientSecret, analyseTranscript, buildTutorInstructions, suggestReplies };
+module.exports = { createRealtimeClientSecret, analyseTranscript, buildTutorInstructions, suggestReplies, persona, LEVEL_STYLE, HINDI_RULES };

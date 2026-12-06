@@ -47,24 +47,27 @@ async function speak(text, { slow = false, tutorId = '' } = {}) {
   return publicUrl('tts', name);
 }
 
-/** Speech-to-text for a short learner recording. */
+/** Speech-to-text for a short learner recording: OpenAI, then Groq Whisper as a fallback. */
 async function transcribe(buffer, filename, mime) {
-  const form = new FormData();
-  form.append('file', new Blob([buffer], { type: mime || 'audio/m4a' }), filename || 'speech.m4a');
-  form.append('model', config.openai.transcribeModel);
-  form.append('language', 'en');
-  const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${config.openai.apiKey}` },
-    body: form,
-    signal: AbortSignal.timeout(30000),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    console.error('[stt] error', res.status, JSON.stringify(data).slice(0, 300));
-    throw new Error('Could not hear that clearly. Please try again.');
+  const targets = [
+    config.openai.apiKey && { url: 'https://api.openai.com/v1/audio/transcriptions', key: config.openai.apiKey, model: config.openai.transcribeModel },
+    process.env.GROQ_API_KEY && { url: 'https://api.groq.com/openai/v1/audio/transcriptions', key: process.env.GROQ_API_KEY, model: process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo' },
+  ].filter(Boolean);
+  for (const t of targets) {
+    const form = new FormData();
+    form.append('file', new Blob([buffer], { type: mime || 'audio/m4a' }), filename || 'speech.m4a');
+    form.append('model', t.model);
+    form.append('language', 'en');
+    try {
+      const res = await fetch(t.url, { method: 'POST', headers: { Authorization: `Bearer ${t.key}` }, body: form, signal: AbortSignal.timeout(30000) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) return String(data.text || '').trim();
+      console.error('[stt] error', res.status, JSON.stringify(data).slice(0, 300));
+    } catch (e) {
+      console.error('[stt]', e.message);
+    }
   }
-  return String(data.text || '').trim();
+  throw new Error('Could not hear that clearly. Please try again.');
 }
 
 const norm = (s) =>

@@ -98,30 +98,11 @@ Keep it practical, culturally relatable for India, and exactly at the lesson's l
   let lastErr;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${config.openai.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: config.openai.feedbackModel,
-          response_format: { type: 'json_object' },
-          temperature: 0.6,
-          messages: [
-            { role: 'system', content: system },
-            { role: 'user', content: user },
-          ],
-        }),
-        signal: AbortSignal.timeout(60000),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const pe = providerError('openai', res.status, data);
-        if (['no_credits', 'invalid_key'].includes(pe.reason)) throw Object.assign(pe, { fatal: true });
-        throw pe;
-      }
-      return validate(JSON.parse(data.choices[0].message.content));
+      const d = await require('./llm').chat({ system, user, json: true, temperature: 0.6, timeoutMs: 60000 });
+      return validate(d);
     } catch (e) {
       lastErr = e;
-      if (e.fatal) break;
+      if (e.fatal || e.code === 'AI_UNAVAILABLE') break;
     }
   }
   throw lastErr;

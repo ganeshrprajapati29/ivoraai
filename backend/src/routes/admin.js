@@ -743,8 +743,13 @@ router.get(
   '/system',
   asyncH(async (req, res) => {
     const deep = req.query.deep === '1' ? await providers.deepCheck() : providers.status();
+    let brain = 'not_configured';
+    try {
+      const b = require('../services/llm').llmStatus().providers.filter((x) => !(x.id === 'openai' && deep.openai && deep.openai !== 'ok'));
+      if (b.length) brain = 'ok';
+    } catch {}
     res.json({
-      providers: deep,
+      providers: { ...deep, brain },
       firebase: notifyMod.firebaseStatus(),
       env: envStatus(),
       redis: cache.status(),

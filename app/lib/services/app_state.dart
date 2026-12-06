@@ -53,16 +53,20 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> boot() async {
-    await loadAppConfig().timeout(const Duration(seconds: 6), onTimeout: () {});
-    try {
-      api.token = await _storage.read(key: _tokenKey);
-      if (api.token != null) {
-        await refreshMe();
-        if (user?.notify ?? true) enableReminders();
+    // App config and the signed-in learner load at the same time (faster start-up)
+    Future<void> me() async {
+      try {
+        api.token = await _storage.read(key: _tokenKey);
+        if (api.token != null) {
+          await refreshMe();
+          if (user?.notify ?? true) enableReminders();
+        }
+      } catch (_) {
+        // Offline or token invalid — user will see login
       }
-    } catch (_) {
-      // Offline or token invalid — user will see login
     }
+
+    await Future.wait([loadAppConfig().timeout(const Duration(seconds: 6), onTimeout: () {}), me()]);
     loadScenarios();
     loadTutors();
     if (api.token != null) refreshUnread();

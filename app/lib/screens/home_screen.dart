@@ -11,6 +11,8 @@ import '../widgets/media.dart';
 import '../widgets/progress_widgets.dart';
 import '../widgets/home_content.dart';
 import 'call_screen.dart';
+import 'chat_screen.dart';
+import 'quiz_screen.dart';
 import 'lesson_screen.dart';
 import 'notifications_screen.dart';
 import 'paywall_screen.dart';
@@ -144,6 +146,30 @@ class HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ]),
+            if (s.feature('chat') || s.feature('quiz')) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                if (s.feature('chat'))
+                  Expanded(
+                    child: _QuickTile(
+                      icon: 'translate',
+                      title: 'Chat & learn',
+                      sub: 'Type to ${tutor.name} anytime',
+                      onTap: () => _then(Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatHomeScreen()))),
+                    ),
+                  ),
+                if (s.feature('chat') && s.feature('quiz')) const SizedBox(width: 10),
+                if (s.feature('quiz'))
+                  Expanded(
+                    child: _QuickTile(
+                      icon: 'target',
+                      title: 'Quiz zone',
+                      sub: 'Smart quizzes, all levels',
+                      onTap: () => _then(Navigator.push(context, MaterialPageRoute(builder: (_) => const QuizZoneScreen()))),
+                    ),
+                  ),
+              ]),
+            ],
             if (s.announcement.isNotEmpty)
               Container(
                 margin: const EdgeInsets.only(top: 10),

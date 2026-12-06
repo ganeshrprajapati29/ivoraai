@@ -126,6 +126,7 @@ async function doSeed() {
       ],
     ],
     [C.NotifTemplate, () => SEED.templates.map(([key, title, body, link]) => ({ key, title, body, link }))],
+    [require('../models/Quiz').QuizQuestion, () => require('./quizBank').seedDocs()],
   ];
   for (const [Model, make] of tasks) {
     try {

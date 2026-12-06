@@ -24,6 +24,7 @@ const results = [];
 const warnings = [];
 let failed = 0;
 let ai = { openai: 'ok', simli: 'ok' };
+let chatThread;
 /** needs: outside services this step depends on. When their account is broken (no credits, bad key) the step is
  *  reported as a warning instead of failing the deploy — the code is fine, the account needs fixing. */
 async function step(name, fn, needs = []) {
@@ -56,6 +57,10 @@ const assert = (c, m) => {
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   ai = await require('../src/services/providers').deepCheck();
+  {
+    const b = require('../src/services/llm').llmStatus().providers.filter((x) => !(x.id === 'openai' && ai.openai !== 'ok'));
+    ai.brain = b.length ? 'ok' : 'not_configured';
+  }
   for (const [k, v] of Object.entries(ai)) {
     if (v !== 'ok') warnings.push(`${k.toUpperCase()} account problem: ${v}${v === 'no_credits' ? ' — add credits/billing' : v === 'invalid_key' ? ' — API key is wrong or revoked' : ''}`);
   }
@@ -594,6 +599,38 @@ const assert = (c, m) => {
     const html = await r.text();
     assert(r.ok && html.includes('Ivora Admin'), 'no admin page');
   });
+
+  await step('quiz zone: topics + adaptive session + spaced repetition', async () => {
+    const t = await call('GET', '/api/quiz/topics');
+    assert(t.topics.length >= 5 && t.topics[0].total > 20, 'quiz bank not seeded');
+    const s = await call('GET', '/api/quiz/session?topic=grammar&n=6');
+    assert(s.questions.length === 6, 'session size ' + s.questions.length);
+    const q = s.questions.find((x) => x.type !== 'order') || s.questions[0];
+    if (q.type !== 'order') assert(q.answer >= 0 && q.answer < q.options.length, 'answer index');
+    const wrong = await call('POST', '/api/quiz/answer', { id: q.id, correct: false });
+    assert(wrong.box === 0, 'wrong → box 0');
+    const right = await call('POST', '/api/quiz/answer', { id: s.questions[1].id, correct: true });
+    assert(right.box === 1 && right.xp > 0, 'right → box 1 + xp');
+    const f = await call('POST', '/api/quiz/finish', { score: 5, total: 6 });
+    assert(f.pct === 83, 'finish pct');
+    return `${t.topics[0].total} questions, level ${s.level}`;
+  });
+  await step('text chat: modes + new thread + greeting', async () => {
+    const m = await call('GET', '/api/chat/modes');
+    assert(m.modes.length >= 4, 'modes');
+    const t = await call('POST', '/api/chat/threads', { mode: 'free' });
+    assert(t.thread.id && t.messages[0].role === 'tutor', 'greeting');
+    chatThread = t.thread.id;
+    const l = await call('GET', '/api/chat/threads');
+    assert(l.threads.length === 1 && l.usage.limit > 0, 'list');
+  });
+  await step('text chat: AI reply with correction + suggestions', async () => {
+    const r = await call('POST', `/api/chat/threads/${chatThread}/messages`, { text: 'yesterday i go to market with my friend' });
+    assert(r.reply.text && r.reply.role === 'tutor', 'no reply');
+    const h = await call('GET', `/api/chat/threads/${chatThread}`);
+    assert(h.messages.length === 3, 'history');
+    return `correction=${r.mine.correction ? r.mine.correction.better : 'none'}`;
+  }, ['brain']);
 
   await step('delete account', async () => {
     await call('DELETE', '/api/me');

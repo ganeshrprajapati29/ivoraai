@@ -12,7 +12,7 @@ const vocabSchema = new mongoose.Schema(
     key: { type: String, required: true }, // lower-case word, for de-duplication
     meaning: { type: String, default: '', maxlength: 200 },
     example: { type: String, default: '', maxlength: 300 },
-    source: { type: String, enum: ['call', 'lesson', 'manual', 'correction'], default: 'call' },
+    source: { type: String, enum: ['call', 'lesson', 'manual', 'correction', 'chat', 'quiz'], default: 'call' },
     sourceTitle: { type: String, default: '' },
     box: { type: Number, default: 0 },
     reviews: { type: Number, default: 0 },
