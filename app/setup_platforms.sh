@@ -26,6 +26,11 @@ if ! grep -q RECORD_AUDIO "$MANIFEST"; then
   perl -pi -e 's|android:label="[^"]*"|android:label="Ivora AI"|' "$MANIFEST"
   echo "✔ Android permissions added"
 fi
+# Phone speech recognition + text-to-speech (Android 11+ needs these queries)
+if ! grep -q 'android.speech.RecognitionService' "$MANIFEST"; then
+  perl -0pi -e 's|(<application)|<queries>\n        <intent><action android:name="android.speech.RecognitionService"/></intent>\n        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>\n    </queries>\n    $1|' "$MANIFEST"
+  echo "✔ speech queries added"
+fi
 if ! grep -q ScheduledNotificationReceiver "$MANIFEST"; then
   perl -0pi -e 's|</application>|    <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n            <intent-filter>\n                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>\n            </intent-filter>\n        </receiver>\n    </application>|' "$MANIFEST"
   echo "✔ reminder receivers added"

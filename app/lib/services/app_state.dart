@@ -49,6 +49,7 @@ class AppState extends ChangeNotifier {
   AppState() {
     api.onUnauthorized = logout;
     IvoraVoice.instance.attach(api);
+    IvoraVoice.instance.currentTutor = () => user?.tutorId ?? 'ivora';
   }
 
   Future<void> boot() async {

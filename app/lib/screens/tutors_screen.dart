@@ -32,7 +32,7 @@ class TutorsScreen extends StatelessWidget {
                 onTap: () async {
                   try {
                     await s.updateProfile({'tutorId': tu.id});
-                    IvoraVoice.instance.say('Hi! I\'m ${tu.name}. Let\'s practise together.');
+                    IvoraVoice.instance.say('Hi! I\'m ${tu.name}. Let\'s practise together.', tutorId: tu.id);
                   } catch (e) {
                     if (context.mounted) showSnack(context, '$e');
                   }

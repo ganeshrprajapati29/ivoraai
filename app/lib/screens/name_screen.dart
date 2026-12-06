@@ -40,7 +40,7 @@ class _NameScreenState extends State<NameScreen> {
       if (!mounted) return;
       setState(() => _step = 1);
       final first = _name.text.trim().split(' ').first;
-      IvoraVoice.instance.say('Nice to meet you, $first! Choose the tutor you\'d like to practise with.');
+      IvoraVoice.instance.say('Nice to meet you, $first! Choose the tutor you\'d like to practise with.', tutorId: 'ivora');
     } catch (e) {
       if (mounted) showSnack(context, '$e');
     } finally {
@@ -116,7 +116,16 @@ class _NameScreenState extends State<NameScreen> {
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
                         childAspectRatio: .78,
-                        children: tutors.map((tu) => _TutorCard(tutor: tu, selected: tu.id == _tutor, onTap: () => setState(() => _tutor = tu.id))).toList(),
+                        children: tutors
+                            .map((tu) => _TutorCard(
+                                tutor: tu,
+                                selected: tu.id == _tutor,
+                                onTap: () {
+                                  setState(() => _tutor = tu.id);
+                                  // Each tutor introduces themself in their own (male / female) Indian-English voice
+                                  IvoraVoice.instance.say('Hi! I am ${tu.name}. ${tu.tagline}.', tutorId: tu.id);
+                                }))
+                            .toList(),
                       ),
                     ),
                     const SizedBox(height: 12),

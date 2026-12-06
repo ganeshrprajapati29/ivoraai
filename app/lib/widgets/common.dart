@@ -109,11 +109,25 @@ class _TutorBadgeState extends State<TutorBadge> with SingleTickerProviderStateM
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(colors: [Color(0xFFE6F6FF), Color(0xFFEDE6FF)]),
                 ),
-                child: Image.asset(
-                  Media.portrait(_tutorId(context)),
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topCenter,
-                  errorBuilder: (_, __, ___) => Padding(padding: EdgeInsets.all(s * .18), child: const IvoraMark(size: 200)),
+                // Speaking: the tutor's animated talking clip; silent: their portrait
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: widget.speaking
+                      ? LoopVideo(
+                          key: ValueKey('talk-${_tutorId(context)}'),
+                          asset: Media.tutorVideo(_tutorId(context)),
+                          poster: Media.tutorPoster(_tutorId(context)),
+                          alignment: const Alignment(0, -.5),
+                        )
+                      : Image.asset(
+                          Media.portrait(_tutorId(context)),
+                          key: ValueKey('still-${_tutorId(context)}'),
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                          width: s,
+                          height: s,
+                          errorBuilder: (_, __, ___) => Padding(padding: EdgeInsets.all(s * .18), child: const IvoraMark(size: 200)),
+                        ),
                 ),
               ),
             ),

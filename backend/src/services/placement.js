@@ -16,8 +16,24 @@ const questions = [
 
 const LEVELS = ['beginner', 'elementary', 'intermediate', 'advanced'];
 
+// Short reason shown after each answer, so learners know why (index = question)
+const EXPLAIN = [
+  "We ask about health and feelings with “How are you?” (आप कैसे हैं?)",
+  "With she / he / it we use “is”: She is a teacher.",
+  "With I / you / we / they in the present simple we use “go”: I go to office.",
+  "“Yesterday” means the past, so we use the past form: watched.",
+  "“The bill” is the paper with the amount to pay — you want to pay.",
+  "For a plan in the future we say “am going to”: I am going to visit.",
+  "Something that started 3 years ago and still continues: “have been working”.",
+  "“Could you…?” is the polite way to ask someone for something.",
+  "If + present, then “will” for the result: If it rains, we will cancel.",
+  "“Call it a day” is an idiom: stop working for today.",
+  "“On top of that” adds another good point (= also / और साथ ही).",
+  "“Had I known…” talks about the past, so the result is “would have left”."
+];
+
 function publicQuestions() {
-  return questions.map((x, i) => ({ id: i, question: x.q, options: x.o }));
+  return questions.map((x, i) => ({ id: i, question: x.q, options: x.o, answer: x.a, explain: EXPLAIN[i] || '' }));
 }
 
 /** answers: array of selected option indexes. Returns { level, correct, total, byLevel }. */

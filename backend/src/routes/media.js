@@ -24,8 +24,20 @@ router.post(
     const text = String(req.body?.text || '').trim();
     if (!text) return bad(res, 'Nothing to say');
     if ((await cache.hit(`tts:${req.user._id}`, 60)) > 40) return bad(res, 'Please slow down a little', 429);
-    const url = await voice.speak(text, { slow: !!req.body?.slow });
+    const url = await voice.speak(text, { slow: !!req.body?.slow, tutorId: String(req.body?.tutorId || '') });
     res.json({ url });
+  })
+);
+
+// POST /api/voice/compare { expected, heard } → word-by-word score (heard comes from the phone's speech recognition)
+router.post(
+  '/api/voice/compare',
+  requireAuth,
+  asyncH(async (req, res) => {
+    const expected = String(req.body?.expected || '').slice(0, 400);
+    const heard = String(req.body?.heard || '').slice(0, 600);
+    if (!heard.trim()) return bad(res, 'I could not hear you. Please try again.');
+    res.json(expected ? voice.compare(expected, heard) : { heard, score: null, words: [] });
   })
 );
 

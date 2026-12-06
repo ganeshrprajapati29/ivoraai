@@ -7,14 +7,18 @@ const { filePath, publicUrl } = require('../storage');
 
 const TTS_MODEL_ = () => process.env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts';
 const TTS_VOICE_ = () => process.env.OPENAI_TTS_VOICE || 'coral';
-const TTS_STYLE =
-  'You are Ivora, a warm, cheerful and patient English coach. Speak clearly at a calm, natural pace, like a friendly tutor on a video call.';
+const TTS_STYLE = (name) =>
+  `You are ${name}, a warm, cheerful and patient English coach from India. Speak clear Indian English with a natural Indian accent, at a calm pace, like a friendly tutor on a video call.`;
+// Each tutor speaks with a voice of their own gender
+const TUTOR_TTS = { ivora: ['Ivora', 'coral'], meera: ['Meera', 'shimmer'], arjun: ['Arjun', 'ash'], kabir: ['Kabir', 'onyx'] };
 
-/** Returns a public URL to an mp3 of Ivora saying `text`. Clips are cached on disk forever. */
-async function speak(text, { slow = false } = {}) {
+/** Returns a public URL to an mp3 of the tutor saying `text`. Clips are cached on disk forever. */
+async function speak(text, { slow = false, tutorId = '' } = {}) {
   const clean = String(text || '').trim().slice(0, 1200);
   if (!clean) throw new Error('Nothing to say');
-  const key = crypto.createHash('sha1').update(`${TTS_MODEL_()}|${TTS_VOICE_()}|${slow}|${clean}`).digest('hex');
+  const [tutorName, tutorVoice] = TUTOR_TTS[tutorId] || ['Ivora', TTS_VOICE_()];
+  const VOICE = tutorVoice;
+  const key = crypto.createHash('sha1').update(`${TTS_MODEL_()}|${VOICE}|v2|${slow}|${clean}`).digest('hex');
   const name = `${key}.mp3`;
   const out = filePath('tts', name);
   if (fs.existsSync(out)) return publicUrl('tts', name);
@@ -24,9 +28,9 @@ async function speak(text, { slow = false } = {}) {
     headers: { Authorization: `Bearer ${config.openai.apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: TTS_MODEL_(),
-      voice: TTS_VOICE_(),
+      voice: VOICE,
       input: clean,
-      instructions: slow ? `${TTS_STYLE} Speak slowly and stress each word so a learner can repeat it.` : TTS_STYLE,
+      instructions: slow ? `${TTS_STYLE(tutorName)} Speak slowly and stress each word so a learner can repeat it.` : TTS_STYLE(tutorName),
       response_format: 'mp3',
     }),
     signal: AbortSignal.timeout(30000),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/api.dart';
 import '../services/voice.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -12,8 +13,8 @@ class LiveTutor extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: ValueListenableBuilder<String?>(
-          valueListenable: IvoraVoice.instance.speaking,
-          builder: (_, s, __) => TutorBadge(size: size, speaking: s != null),
+          valueListenable: IvoraVoice.instance.speakingTutor,
+          builder: (_, who, __) => TutorBadge(size: size, speaking: who != null, tutorId: who),
         ),
       );
 }
@@ -61,6 +62,7 @@ class SpeakCheck extends StatefulWidget {
 
 class _SpeakCheckState extends State<SpeakCheck> {
   bool _rec = false;
+  bool _device = false; // true = phone speech recognition, false = recording checked on the server
   bool _checking = false;
   SpeechResult? _result;
   String? _error;
@@ -71,10 +73,23 @@ class _SpeakCheckState extends State<SpeakCheck> {
     super.dispose();
   }
 
+  /// Phone recognition stops by itself after a pause: check the answer then, no extra tap needed.
+  Future<void> _watchEnd() async {
+    await Future.delayed(const Duration(milliseconds: 1500));
+    while (mounted && _rec && _device) {
+      if (!IvoraVoice.instance.listening) {
+        _toggle();
+        return;
+      }
+      await Future.delayed(const Duration(milliseconds: 400));
+    }
+  }
+
   Future<void> _toggle() async {
     if (_checking) return;
     if (!_rec) {
-      final ok = await IvoraVoice.instance.startRecording();
+      _device = await IvoraVoice.instance.startListening();
+      final ok = _device || await IvoraVoice.instance.startRecording();
       if (!ok) {
         setState(() => _error = 'Please allow the microphone for Ivora AI.');
         return;
@@ -84,6 +99,7 @@ class _SpeakCheckState extends State<SpeakCheck> {
         _error = null;
         _result = null;
       });
+      if (_device) _watchEnd();
       return;
     }
     setState(() {
@@ -91,12 +107,14 @@ class _SpeakCheckState extends State<SpeakCheck> {
       _checking = true;
     });
     try {
-      final r = await IvoraVoice.instance.stopAndCheck(widget.expected);
+      final r = _device
+          ? await IvoraVoice.instance.stopListeningAndCheck(widget.expected)
+          : await IvoraVoice.instance.stopAndCheck(widget.expected);
       if (!mounted) return;
       setState(() => _result = r);
       widget.onResult?.call(r);
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() => _error = e is ApiException ? e.message : 'Could not check that. Please try again.');
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -136,6 +154,15 @@ class _SpeakCheckState extends State<SpeakCheck> {
               style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
         ],
       ]),
+      if (_rec && _device)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: ValueListenableBuilder<String>(
+            valueListenable: IvoraVoice.instance.partial,
+            builder: (_, p, __) => Text(p.isEmpty ? 'Listening… speak now' : '“$p”',
+                style: t.bodyLarge?.copyWith(color: IvoraColors.slate, fontStyle: FontStyle.italic)),
+          ),
+        ),
       if (r != null && r.words.isNotEmpty) ...[
         const SizedBox(height: 10),
         Wrap(
