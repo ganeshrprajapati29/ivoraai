@@ -25,11 +25,42 @@ app.use(express.json({ limit: '2mb' }));
 const { getSettings } = require('./services/settings');
 require('./services/keys'); // API keys saved in the admin console → process.env
 
-// Admin panel (ivoraai.io / admin.ivoraai.io): the root goes straight to the panel
-app.get('/', (req, res, next) => {
+// Website (ivoraai.io, www.ivoraai.io …) and admin panel (admin.ivoraai.io → /admin, also at ivoraai.io/admin)
+const WEBSITE = path.join(__dirname, '..', 'website');
+app.get('/', (req, res) => {
   const host = String(req.headers.host || '').toLowerCase();
-  if (/^(www\.)?ivoraai\.io|^admin\./.test(host)) return res.redirect('/admin/');
-  next();
+  if (/^admin\./.test(host)) return res.redirect('/admin/');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.sendFile(path.join(WEBSITE, 'index.html'));
+});
+app.use('/site', express.static(WEBSITE, { maxAge: '1d' }));
+
+// App download: the store link from App settings, else the latest APK published to the server
+const APK = () => require('./storage').filePath('downloads', 'ivora-ai.apk');
+function apkInfo() {
+  try {
+    const st = require('fs').statSync(APK());
+    let version = '';
+    try { version = require('fs').readFileSync(APK() + '.version', 'utf8').trim(); } catch {}
+    return { file: true, sizeMb: Math.round(st.size / 1048576), version, updatedAt: st.mtime };
+  } catch {
+    return { file: false };
+  }
+}
+app.get('/download/info', async (req, res) => {
+  const s = await getSettings();
+  const url = s.app?.downloadUrl || '';
+  const f = apkInfo();
+  res.json({ available: !!url || f.file, store: !!url, version: f.version || '', sizeMb: f.sizeMb || 0, updatedAt: f.updatedAt || null });
+});
+app.get(['/download', '/download/ivora-ai.apk'], async (req, res) => {
+  const s = await getSettings();
+  const url = s.app?.downloadUrl || '';
+  if (url && !/\/download\/?$/.test(url)) return res.redirect(url);
+  const f = apkInfo();
+  if (!f.file) return res.redirect('/#download');
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.download(APK(), `IvoraAI${f.version ? '-v' + f.version : ''}.apk`);
 });
 app.use('/admin-api', require('./routes/admin'));
 app.use('/admin', express.static(path.join(__dirname, '..', 'admin'), { index: 'index.html', maxAge: '5m' }));
@@ -41,6 +72,7 @@ app.get('/api/app-config', async (req, res) => {
     app: s.app,
     features: s.features,
     limits: { freeDailyMinutes: s.limits.freeDailyMinutes, premiumDailyMinutes: s.limits.premiumDailyMinutes },
+    plans: (s.plans || []).filter((p) => p.active !== false && p.price > 0 && p.days > 0).map(({ id, title, days, price, note, badge }) => ({ id, title, days, price, note, badge })),
     referral: s.referral,
     tutors: require('./services/tutors').publicRoster(),
     options: require('./services/content').onboardingOptions(),

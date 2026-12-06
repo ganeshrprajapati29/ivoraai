@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
-for (const d of ['avatars', 'tts', 'speech']) fs.mkdirSync(path.join(UPLOAD_DIR, d), { recursive: true });
+for (const d of ['avatars', 'tts', 'speech', 'downloads']) fs.mkdirSync(path.join(UPLOAD_DIR, d), { recursive: true });
 
 function filePath(...parts) {
   return path.join(UPLOAD_DIR, ...parts);

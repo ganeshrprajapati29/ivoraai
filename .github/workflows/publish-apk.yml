@@ -1,0 +1,46 @@
+name: Publish APK on website
+
+# Puts the latest APK (apk-builds branch) on the server, so https://ivoraai.io/download serves it.
+# Runs after every manual APK build, or by hand.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Build Android APK]
+    types: [completed]
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      SSHPASS: ${{ secrets.VPS_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the APK
+        run: |
+          git fetch -q origin apk-builds
+          git show origin/apk-builds:ivora-ai.apk > ivora-ai.apk
+          grep '^version:' app/pubspec.yaml | sed 's/version: *//; s/+.*//' > ivora-ai.apk.version
+          ls -la ivora-ai.apk; cat ivora-ai.apk.version
+      - name: Upload to the server
+        run: |
+          sudo apt-get install -y -qq sshpass >/dev/null
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          PORT=${VPS_PORT:-22}
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          if [ -n "$VPS_SSH_KEY" ]; then
+            printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_vps && chmod 600 ~/.ssh/id_vps
+            SSH="ssh -p $PORT -i $HOME/.ssh/id_vps -o BatchMode=yes"; SCP="scp -P $PORT -i $HOME/.ssh/id_vps"
+          else
+            SSH="sshpass -e ssh -p $PORT -o PreferredAuthentications=password -o PubkeyAuthentication=no"
+            SCP="sshpass -e scp -P $PORT -o PreferredAuthentications=password -o PubkeyAuthentication=no"
+          fi
+          T=${VPS_USER:-root}@$VPS_HOST
+          $SCP ivora-ai.apk ivora-ai.apk.version "$T:/tmp/"
+          $SSH "$T" 'docker exec ivora-backend-1 mkdir -p /app/uploads/downloads && docker cp /tmp/ivora-ai.apk ivora-backend-1:/app/uploads/downloads/ivora-ai.apk.new && docker cp /tmp/ivora-ai.apk.version ivora-backend-1:/app/uploads/downloads/ivora-ai.apk.version && docker exec ivora-backend-1 mv /app/uploads/downloads/ivora-ai.apk.new /app/uploads/downloads/ivora-ai.apk && rm -f /tmp/ivora-ai.apk /tmp/ivora-ai.apk.version && echo published'
+          curl -sI https://ivoraai.io/download | head -5 || true
