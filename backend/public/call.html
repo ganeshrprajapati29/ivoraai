@@ -95,6 +95,7 @@
   .overlay.error .orb { animation: none; background: var(--coral); }
   .overlay.error .retry { display: inline-block; }
 </style>
+<link rel="preload" href="/static/daily.js" as="script">
 </head>
 <body>
   <div class="stage">
@@ -316,6 +317,8 @@ function onRealtimeEvent(ev) {
 
 // ---------- Start ----------
 async function start() {
+  // Download the call engine while the server prepares the tutor (saves 1–3 s)
+  if (!window.Daily && !window.__dailyP) window.__dailyP = loadScript('/static/daily.js').catch(() => null);
   if (!JWT) return showError('Not signed in', 'Please login again from the app.');
 
   // Start loading the avatar SDK and the microphone while the server prepares the session (saves seconds)
@@ -342,6 +345,7 @@ async function start() {
   $('tutorName').textContent = session.tutorName || 'Ivora';
   $('topic').textContent = `${session.scenario.emoji} ${session.scenario.title}`;
   $('ovTitle').textContent = `Connecting to ${session.tutorName || 'Ivora'}…`;
+  $('ovText').textContent = 'Your tutor is getting ready…';
   if (session.tutorId) showFace(session.tutorId);
 
   if (session.engine === 'simli_auto' && session.auto?.roomUrl) return startAuto(session, micP);
@@ -422,6 +426,7 @@ async function startAuto(session, micP) {
   try { host = new URL(url).host; } catch {}
   if (/daily\.co$/i.test(host)) {
     try {
+      if (!window.Daily && window.__dailyP) await window.__dailyP;
       if (!window.Daily) await loadScript('/static/daily.js');
       return await startDaily(url);
     } catch (e) {
@@ -454,6 +459,7 @@ async function startDaily(url) {
         a.volume = 1;
         toApp({ type: 'audio' }); // app switches the sound to the loudspeaker
         a.play().catch(() => tapToHear(a));
+        setTimeout(resolve, 1200); // tutor is talking: show the call even if the face video is a moment behind
       }
     });
     setTimeout(resolve, 25000); // don't wait forever; audio may already be playing
@@ -485,8 +491,10 @@ async function startDaily(url) {
   call.on('error', (e) => { console.warn('[daily]', e); if (!state.ending) { showError('Call disconnected', 'Please try again.'); toApp({ type: 'error', message: e?.errorMsg || 'room_error' }); } });
   call.on('network-connection', (e) => { if (e?.event === 'interrupted') $('topic').textContent = 'Reconnecting…'; });
 
+  $('ovText').textContent = 'Joining the room…';
   await call.join({ url, userName: 'Learner', startVideoOff: true, startAudioOff: false });
   joined = true;
+  $('ovText').textContent = `${$('tutorName').textContent} is joining — say hello when you see them!`;
   toApp({ type: 'audio' });
   await faceReady;
   $('overlay').classList.add('hide');

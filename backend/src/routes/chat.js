@@ -82,6 +82,7 @@ router.post(
     const mode = MODES[req.body?.mode] ? req.body.mode : 'free';
     const tutor = getTutor(req.body?.tutorId || req.user.tutorId);
     const scenario = mode === 'roleplay' ? getScenario(req.body?.scenarioId) : null;
+    if (scenario?.premium && !req.user.isPremium()) throw fail(402, 'This role-play is for Premium members.', 'PREMIUM_REQUIRED');
     const text = greeting(mode, tutor, req.user, scenario);
     const t = await ChatThread.create({
       user: req.user._id, mode, scenario: scenario?.id, tutorId: tutor.id,

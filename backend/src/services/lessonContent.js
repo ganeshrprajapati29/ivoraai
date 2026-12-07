@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const { config } = require('../config');
 const cache = require('../cache');
 const { lessonIndex } = require('./curriculum');
+const { builtinContent } = require('./lessonBank');
 
 const LessonContent =
   mongoose.models.LessonContent ||
@@ -126,20 +127,38 @@ async function getLessonContent(lessonId, language = 'Hindi') {
     return { lesson, content: doc.data };
   }
 
-  if (!inflight.has(key)) {
-    inflight.set(
-      key,
-      generate(lesson, language)
-        .then(async (data) => {
-          await LessonContent.updateOne({ key }, { key, data }, { upsert: true });
-          await cache.set(`lesson:${key}`, data, 86400);
-          return data;
-        })
-        .finally(() => inflight.delete(key))
-    );
+  // No AI version yet: serve the built-in lesson instantly (works with no AI at all),
+  // and let the AI write a personalised version in the background for next time.
+  const builtin = builtinContent(lessonId);
+  if (builtin) {
+    upgradeInBackground(key, lesson, language);
+    return { lesson, content: builtin };
   }
+
+  if (!inflight.has(key)) inflight.set(key, makeAi(key, lesson, language));
   const content = await inflight.get(key);
   return { lesson, content };
 }
 
-module.exports = { getLessonContent };
+let aiFailedAt = 0;
+function makeAi(key, lesson, language) {
+  return generate(lesson, language)
+    .then(async (data) => {
+      await LessonContent.updateOne({ key }, { key, data }, { upsert: true });
+      await cache.set(`lesson:${key}`, data, 86400);
+      return data;
+    })
+    .catch((e) => {
+      aiFailedAt = Date.now();
+      throw e;
+    })
+    .finally(() => inflight.delete(key));
+}
+
+function upgradeInBackground(key, lesson, language) {
+  if (inflight.has(key) || Date.now() - aiFailedAt < 30 * 60000) return;
+  inflight.set(key, makeAi(key, lesson, language));
+  inflight.get(key).catch(() => {});
+}
+
+module.exports = { getLessonContent, validate };

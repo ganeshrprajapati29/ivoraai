@@ -7,6 +7,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/media.dart';
 import 'call_screen.dart';
+import 'chat_screen.dart';
+import 'quiz_screen.dart';
+import 'vocab_screen.dart';
 import 'certificates_screen.dart';
 import 'lesson_screen.dart';
 import 'placement_screen.dart';
@@ -98,6 +101,38 @@ class LearnScreenState extends State<LearnScreen> {
             ),
           ]),
           Text('Walk through the city, one real-life place at a time.', style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
+          const SizedBox(height: 14),
+          Row(children: [
+            if (context.read<AppState>().feature('chat'))
+              Expanded(
+                child: _MiniTile(
+                  icon: 'translate',
+                  title: 'Chat',
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatHomeScreen())),
+                ),
+              ),
+            if (context.read<AppState>().feature('quiz')) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniTile(
+                  icon: 'target',
+                  title: 'Quiz',
+                  onTap: () async {
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) => const QuizZoneScreen()));
+                    reload();
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: _MiniTile(
+                icon: 'vocabulary',
+                title: 'My words',
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VocabScreen())),
+              ),
+            ),
+          ]),
           const SizedBox(height: 14),
           if (!u.placementDone)
             Padding(
@@ -576,4 +611,22 @@ class _NextCard extends StatelessWidget {
       ),
     );
   }
+}
+
+
+class _MiniTile extends StatelessWidget {
+  final String icon, title;
+  final VoidCallback onTap;
+  const _MiniTile({required this.icon, required this.title, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Panel(
+        color: IvoraColors.paper,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        onTap: onTap,
+        child: Column(children: [
+          Icon3D(icon, size: 34),
+          const SizedBox(height: 6),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+        ]),
+      );
 }

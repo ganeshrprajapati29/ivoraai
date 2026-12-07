@@ -47,10 +47,10 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
     }
   }
 
-  Future<void> _start(String mode) async {
-    setState(() => _starting = mode);
+  Future<void> _start(String mode, {String? scenarioId}) async {
+    setState(() => _starting = scenarioId ?? mode);
     try {
-      final r = await context.read<AppState>().api.post('/api/chat/threads', {'mode': mode});
+      final r = await context.read<AppState>().api.post('/api/chat/threads', {'mode': mode, if (scenarioId != null) 'scenarioId': scenarioId});
       if (!mounted) return;
       final id = '${r['thread']['id']}';
       await Navigator.push(
@@ -130,6 +130,44 @@ class _ChatHomeScreenState extends State<ChatHomeScreen> {
                         ]),
                       ),
                     )),
+                Builder(builder: (context) {
+                  final st = context.read<AppState>();
+                  final free = st.scenarios.where((x) => !x.premium || (st.user?.isPremium ?? false)).take(8).toList();
+                  if (free.isEmpty) return const SizedBox.shrink();
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const SizedBox(height: 10),
+                    Text('Role-play by typing', style: t.titleLarge),
+                    const SizedBox(height: 4),
+                    Text('Practise a real situation — the tutor plays the other person.', style: t.bodySmall?.copyWith(color: IvoraColors.slate)),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 92,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: free.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, i) {
+                          final sc = free[i];
+                          return SizedBox(
+                            width: 132,
+                            child: Panel(
+                              color: IvoraColors.paper,
+                              padding: const EdgeInsets.all(12),
+                              onTap: _starting == null ? () => _start('roleplay', scenarioId: sc.id) : null,
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                _starting == sc.id
+                                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                                    : Text(sc.emoji, style: const TextStyle(fontSize: 22)),
+                                const Spacer(),
+                                Text(sc.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, height: 1.2)),
+                              ]),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ]);
+                }),
                 if (_threads.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   Text('Your chats', style: t.titleLarge),

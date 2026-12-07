@@ -28,6 +28,7 @@ class _LessonScreenState extends State<LessonScreen> {
   String? _error;
   _Step _step = _Step.intro;
   bool _native = false;
+  String _version = '';
 
   // quiz
   int _q = 0;
@@ -57,8 +58,11 @@ class _LessonScreenState extends State<LessonScreen> {
     try {
       final j = await context.read<AppState>().api.get('/api/learn/lessons/${widget.lessonId}');
       if (!mounted) return;
-      setState(() => _d = LessonData.fromJson(j));
-      _voice.say(_d!.intro);
+      setState(() {
+        _d = LessonData.fromJson(j);
+        _version = '${(j['content'] as Map?)?['version'] ?? ''}';
+      });
+      _voice.say(_d!.intro, tutorId: context.read<AppState>().tutor.id);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
@@ -124,7 +128,7 @@ class _LessonScreenState extends State<LessonScreen> {
         return q.isSpeak ? {'index': i, 'speechScore': _speech[i] ?? 0} : {'index': i, 'choice': _choices[i] ?? -1};
       });
       final s = context.read<AppState>();
-      final r = await s.api.post('/api/learn/lessons/${widget.lessonId}/complete', {'answers': answers});
+      final r = await s.api.post('/api/learn/lessons/${widget.lessonId}/complete', {'answers': answers, 'version': _version});
       s.applyUserJson(r['user']);
       if (!mounted) return;
       setState(() {

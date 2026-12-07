@@ -23,6 +23,10 @@ const app = require('../src/server');
 const results = [];
 const warnings = [];
 let failed = 0;
+const fullAnswers = (content, speech) =>
+  content.quiz.map((q, i) =>
+    q.type === 'speak' ? { index: i, speechScore: speech } : q.type === 'order' ? { index: i, text: q.sentence } : q.type === 'match' ? { index: i, matched: q.pairs.length } : { index: i, choice: q.answer }
+  );
 let ai = { openai: 'ok', simli: 'ok' };
 let chatThread;
 /** needs: outside services this step depends on. When their account is broken (no credits, bad key) the step is
@@ -125,16 +129,18 @@ const assert = (c, m) => {
     return `next=${path.next.id}`;
   });
   let lesson;
-  await step('lesson content (AI generated)', async () => {
+  await step('lesson content (instant, works without AI)', async () => {
+    const t = Date.now();
     lesson = await call('GET', `/api/learn/lessons/${path.next.id}`);
     assert(lesson.content.phrases.length >= 3 && lesson.content.quiz.length >= 4, 'thin content');
-    return `${lesson.content.phrases.length} phrases, ${lesson.content.quiz.length} quiz items`;
-  }, ['openai']);
+    assert(Date.now() - t < 3000, 'slow lesson ' + (Date.now() - t) + 'ms');
+    return `${lesson.content.phrases.length} phrases, ${lesson.content.quiz.length} quiz items, ${lesson.content.version}, ${Date.now() - t}ms`;
+  });
   await step('lesson content cached', async () => {
     const t = Date.now();
     await call('GET', `/api/learn/lessons/${path.next.id}`);
     assert(Date.now() - t < 1500, 'not cached');
-  }, ['openai']);
+  });
   await step('Ivora voice (TTS)', async () => {
     const r = await call('POST', '/api/voice/say', { text: lesson?.content.intro || 'Hello! I am Ivora.' });
     const audio = await fetch(base + r.url);
@@ -154,18 +160,18 @@ const assert = (c, m) => {
     return `score=${r.score}`;
   }, ['openai']);
   await step('complete lesson + quiz scoring', async () => {
-    const answers = lesson.content.quiz.map((q, i) => (q.type === 'speak' ? { index: i, speechScore: 90 } : { index: i, choice: q.answer }));
-    const r = await call('POST', `/api/learn/lessons/${path.next.id}/complete`, { answers });
+    const answers = fullAnswers(lesson.content, 90);
+    const r = await call('POST', `/api/learn/lessons/${path.next.id}/complete`, { answers, version: lesson.content.version });
     assert(r.passed && r.score >= 90, `score ${r.score}`);
     return `score=${r.score} xp=${r.xpEarned}`;
-  }, ['openai']);
+  });
   await step('certificate after a full unit', async () => {
     const unit = path.levels[0].units[0];
     let cert = null;
     for (const l of unit.lessons.slice(1)) {
       const c = await call('GET', `/api/learn/lessons/${l.id}`);
-      const answers = c.content.quiz.map((q, i) => (q.type === 'speak' ? { index: i, speechScore: 80 } : { index: i, choice: q.answer }));
-      const r = await call('POST', `/api/learn/lessons/${l.id}/complete`, { answers });
+      const answers = fullAnswers(c.content, 80);
+      const r = await call('POST', `/api/learn/lessons/${l.id}/complete`, { answers, version: c.content.version });
       if (r.certificate) cert = r.certificate;
     }
     assert(cert, 'no certificate issued');
@@ -174,7 +180,7 @@ const assert = (c, m) => {
     const list = await call('GET', '/api/learn/certificates');
     assert(list.certificates.length === 1, 'not listed');
     return cert.code;
-  }, ['openai']);
+  });
   await step('photo upload', async () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
     const form = new FormData();

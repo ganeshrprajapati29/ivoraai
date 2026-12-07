@@ -50,8 +50,8 @@ router.post(
       });
     }
 
-    // Close any call that was left open (app killed etc.)
-    await CallSession.updateMany({ user: user._id, status: 'active' }, { status: 'ended', endedAt: new Date() });
+    // Close any call that was left open (app killed etc.) — runs alongside the rest
+    const closeOld = CallSession.updateMany({ user: user._id, status: 'active' }, { status: 'ended', endedAt: new Date() });
 
     const lesson = mode === 'lesson' ? lessonIndex[req.body?.lessonId] || null : null;
     const audience = mode === 'voice' ? getAudience(req.body?.audience) : null;
@@ -74,11 +74,11 @@ router.post(
     const safetyId = crypto.createHash('sha256').update(String(user._id)).digest('hex');
 
     // Memory: what the learner shared in recent calls
-    const recent = await CallSession.find({ user: user._id, 'feedback.memory': { $nin: [null, ''] } })
+    const [recent] = await Promise.all([CallSession.find({ user: user._id, 'feedback.memory': { $nin: [null, ''] } })
       .sort({ createdAt: -1 })
       .limit(4)
       .select('feedback.memory')
-      .lean();
+      .lean(), closeOld]);
     const memories = recent.map((c) => c.feedback.memory).filter(Boolean);
     let lessonContent = null;
     if (lesson) {
@@ -101,10 +101,13 @@ router.post(
       textOnly: avatarProvider === 'did',
     };
     // Simli Auto runs the whole tutor (voice chat too — the learner just doesn't see the face)
-    const engine = tutor.engine === 'simli_auto' ? 'simli_auto' : 'realtime';
+    // If OpenAI is out of credits, Simli Auto (which has its own brain + Indian voice) takes over automatically
+    const openaiDown = ['no_credits', 'invalid_key'].includes(require('../services/providers').status().openai);
+    const engine = tutor.engine === 'simli_auto' || (openaiDown && config.simli.apiKey) ? 'simli_auto' : 'realtime';
     let simliToken = null;
     let openai = null;
     let auto = null;
+    const t0 = Date.now();
     if (engine === 'simli_auto') {
       auto = await simliAuto.startAutoSession({
         faceId: tutor.simliAutoFaceId,
@@ -123,6 +126,7 @@ router.post(
         createRealtimeClientSecret({ user, scenario, safetyId, extra }),
       ]);
     }
+    console.log(`[calls] start mode=${mode} engine=${engine} tutor=${tutor.id} provider-ms=${Date.now() - t0}`);
     if (mode === 'talk' && user.nextOpener) {
       user.nextOpener = '';
       await user.save();

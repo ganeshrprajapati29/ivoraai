@@ -92,7 +92,10 @@ router.post(
   '/learn/lessons/:id/complete',
   asyncH(async (req, res) => {
     const user = req.user;
-    const { lesson, content } = await getLessonContent(req.params.id, user.nativeLanguage);
+    const got = await getLessonContent(req.params.id, user.nativeLanguage);
+    const { lesson } = got;
+    // Score against the version the learner actually saw (built-in vs AI-written)
+    const content = req.body?.version === 'builtin' ? require('../services/lessonBank').builtinContent(lesson.id) || got.content : got.content;
     const answers = Array.isArray(req.body?.answers) ? req.body.answers : [];
 
     // Re-score on the server

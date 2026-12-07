@@ -92,6 +92,7 @@
   .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 30px; font-size: 13.5px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 11; max-width: 90vw; text-align: center; }
   .toast.show { opacity: 1; }
 </style>
+<link rel="preload" href="/static/daily.js" as="script">
 </head>
 <body>
   <div class="top">
@@ -332,6 +333,8 @@ function sendText(text) {
 
 // ---------- Start ----------
 async function start() {
+  // Download the call engine while the server prepares the tutor (saves 1–3 s)
+  if (!window.Daily && !window.__dailyP) window.__dailyP = loadScript('/static/daily.js').catch(() => null);
   if (!JWT) return overlay('Not signed in', 'Please login again from the app.', 'Go back');
   const micP = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   micP.catch(() => {});
@@ -401,7 +404,8 @@ async function startAuto(session, micP) {
   try {
     state.mic = await micP; // only for the "you are speaking" ring; the room opens its own mic
     state.micLevel = analyser(state.mic);
-    if (!window.Daily) await loadScript('/static/daily.js');
+    if (!window.Daily && window.__dailyP) await window.__dailyP;
+      if (!window.Daily) await loadScript('/static/daily.js');
     const call = window.Daily.createCallObject({ audioSource: true, videoSource: false, subscribeToTracksAutomatically: true });
     state.daily = call;
     let joined = false;
