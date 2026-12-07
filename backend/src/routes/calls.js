@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { requireAuth } = require('../middleware/auth');
 const { asyncH, istDay, previousDay } = require('../utils');
 const { config } = require('../config');
+const mistakes = require('../services/mistakes');
 const CallSession = require('../models/CallSession');
 const { allScenarios, getScenario } = require('../services/scenarios');
 const { createRealtimeClientSecret, analyseTranscript, suggestReplies, buildTutorInstructions } = require('../services/openai');
@@ -80,6 +81,7 @@ router.post(
       .select('feedback.memory')
       .lean(), closeOld]);
     const memories = recent.map((c) => c.feedback.memory).filter(Boolean);
+    const focusMistakes = await mistakes.focusFor(user._id).catch(() => []);
     let lessonContent = null;
     if (lesson) {
       try {
@@ -91,6 +93,7 @@ router.post(
 
     const extra = {
       memories,
+      focusMistakes,
       lesson,
       lessonContent,
       tutor,
@@ -275,6 +278,7 @@ router.post(
     } catch (e) {
       call.feedback = basicFeedback(transcript, duration);
     }
+    addRuleCorrections(call, transcript, req.user._id);
 
     // XP: 10 per minute spoken + bonus for good score
     const spokeTurns = transcript.filter((t) => t.role === 'user').length;
@@ -403,6 +407,33 @@ function firstLine({ user, tutor, mode, scenario, lesson, audience, followUp }) 
 }
 
 // Simple feedback when the AI feedback service is unavailable
+/** Rule engine over everything the learner said: logs their mistakes and adds any the AI feedback missed. */
+function addRuleCorrections(call, transcript, userId) {
+  try {
+    const fb = call.feedback || {};
+    const list = Array.isArray(fb.corrections) ? [...fb.corrections] : [];
+    const seen = new Set(list.map((c) => String(c.original || '').toLowerCase().trim()));
+    for (const t of transcript.filter((x) => x.role === 'user')) {
+      const r = mistakes.detect(t.text);
+      if (!r.found.length) {
+        mistakes.recordClean(userId, t.text);
+        continue;
+      }
+      mistakes.record(userId, t.text, { better: r.better }, r.found, 'call');
+      if (list.length < 8 && !seen.has(String(t.text).toLowerCase().trim())) {
+        list.push({ original: t.text, corrected: r.better, natural: r.better, explanation: r.found.map((f) => f.explain).join(' ') });
+        seen.add(String(t.text).toLowerCase().trim());
+      }
+    }
+    // AI-found corrections count as mistakes too
+    for (const c of fb.corrections || []) if (c?.original && c?.corrected) mistakes.record(userId, c.original, { better: c.corrected }, [], 'call');
+    call.feedback = { ...(call.feedback?.toObject ? call.feedback.toObject() : fb), corrections: list };
+    if (list.length && fb.grammarScore == null) call.feedback.grammarScore = Math.max(30, 85 - list.length * 6);
+  } catch (e) {
+    console.warn('[mistakes]', e.message);
+  }
+}
+
 function basicFeedback(transcript, duration) {
   const mine = transcript.filter((t) => t.role === 'user');
   const words = mine.reduce((n, t) => n + t.text.split(/\s+/).filter(Boolean).length, 0);

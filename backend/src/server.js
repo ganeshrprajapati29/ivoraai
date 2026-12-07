@@ -172,6 +172,7 @@ app.use('/api', callRoutes); // has the public /api/scenarios, so it goes before
 app.use('/api', engageRoutes);
 app.use('/api', require('./routes/chat'));
 app.use('/api', require('./routes/quiz'));
+app.use('/api', require('./routes/mistakes'));
 app.use('/api', userRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));

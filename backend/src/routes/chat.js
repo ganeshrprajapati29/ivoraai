@@ -9,6 +9,7 @@ const { getScenario } = require('../services/scenarios');
 const { settingsNow } = require('../services/settings');
 const { persona, LEVEL_STYLE } = require('../services/openai');
 const llm = require('../services/llm');
+const mistakes = require('../services/mistakes');
 const cache = require('../cache');
 
 const router = express.Router();
@@ -36,7 +37,7 @@ function greeting(mode, tutor, user, scenario) {
   }
 }
 
-function systemPrompt(user, thread, tutor) {
+function systemPrompt(user, thread, tutor, focus = [], repeated = false) {
   const native = user.nativeLanguage || 'Hindi';
   const mode = MODES[thread.mode] || MODES.free;
   const scenario = thread.mode === 'roleplay' ? getScenario(thread.scenario) : null;
@@ -47,17 +48,23 @@ function systemPrompt(user, thread, tutor) {
     `Learner: ${user.name || 'the learner'}, home language ${native}, level ${user.level}, goal: ${user.goal || 'daily conversation'}, interests: ${(user.interests || []).join(', ') || 'not shared'}.`,
     `Mode: ${mode.title}. ${scenario ? `Role-play: ${scenario.title}. ${scenario.brief || ''}` : mode.rule}`,
     `If the learner writes in ${native}, Hindi or Hinglish, understand it and help them say it in English.`,
+    ...mistakes.tutorRules(native, focus, false),
+    thread.pendingFix?.better
+      ? repeated
+        ? `The learner has just typed your corrected sentence correctly ("${thread.pendingFix.better}"). Praise them in a few words (e.g. "Perfect! 👏") and continue the chat.`
+        : `You asked the learner to type this corrected sentence: "${thread.pendingFix.better}". If their new message is not that sentence, don't insist — just continue naturally.`
+      : '',
     'Almost always end with a question so the chat continues. Never write long paragraphs or lists.',
     `Reply ONLY with JSON:
 {"reply": "your chat reply",
- "correction": {"needed": true/false, "better": "the learner's last message rewritten in correct, natural English (only if it had a real mistake or was not English)", "explain": "one very short reason in ${native} (simple words)"},
+ "correction": {"needed": true/false, "better": "the learner's last message rewritten in correct, natural English (only if it had a real mistake or was not English)", "explain": "why it was wrong, one short simple line in ${native}"},
  "suggestions": ["two short replies the learner could send next, at their level"],
  "words": [{"word": "useful word or phrase from this turn", "meaning": "meaning in ${native}"}]}
-Correct only real mistakes (not capital letters or missing full stops). "words" can be empty; at most 2.`,
+Correct only real mistakes (not capital letters or missing full stops). When correction.needed is true, your "reply" must follow the correction steps above (say it was almost right, give the right sentence, ask them to type it again). "words" can be empty; at most 2.`,
   ].join('\n');
 }
 
-const out = (m) => ({ id: m._id, role: m.role, text: m.text, correction: m.correction?.better ? m.correction : null, suggestions: m.suggestions || [], words: m.words || [], at: m.createdAt });
+const out = (m) => ({ id: m._id, role: m.role, text: m.text, fixed: !!m.fixed, correction: m.correction?.better ? m.correction : null, suggestions: m.suggestions || [], words: m.words || [], at: m.createdAt });
 
 router.get('/chat/modes', (req, res) =>
   res.json({ modes: Object.entries(MODES).filter(([k]) => k !== 'roleplay').map(([id, m]) => ({ id, title: m.title, emoji: m.emoji, desc: m.desc })) })
@@ -121,19 +128,42 @@ router.post(
     }
     const history = (await ChatMessage.find({ thread: t._id }).sort({ createdAt: -1 }).limit(16).lean()).reverse();
     const tutor = getTutor(t.tutorId);
-    const d = await llm.chat({
-      system: systemPrompt(req.user, t, tutor),
-      messages: [...history.map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? m.text : JSON.stringify({ reply: m.text }) })), { role: 'user', content: text }],
-      json: true,
-      temperature: 0.7,
-      fast: true,
-      timeoutMs: 25000,
-      maxTokens: 500,
-    });
-    const reply = String(d.reply || '').trim().slice(0, 1200) || 'Sorry, could you say that again?';
-    const c = d.correction || {};
-    const correction = c.needed && c.better && c.better.trim().toLowerCase() !== text.toLowerCase() ? { better: String(c.better).slice(0, 600), explain: String(c.explain || '').slice(0, 300) } : undefined;
-    const mine = await ChatMessage.create({ thread: t._id, user: req.user._id, role: 'user', text, correction });
+    // Did the learner just repeat the sentence we corrected? (word overlap ≥ 85%)
+    const repeated = !!t.pendingFix?.better && mistakes.similarity(text, t.pendingFix.better) >= 0.85;
+    const rules = mistakes.detect(text);
+    const focus = await mistakes.focusFor(req.user._id);
+    let d;
+    try {
+      d = await llm.chat({
+        system: systemPrompt(req.user, t, tutor, focus, repeated),
+        messages: [...history.map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? m.text : JSON.stringify({ reply: m.text }) })), { role: 'user', content: text }],
+        json: true,
+        temperature: 0.7,
+        fast: true,
+        timeoutMs: 25000,
+        maxTokens: 500,
+      });
+    } catch (e) {
+      // No AI right now: the rule engine still teaches the mistake it found
+      if (e.code !== 'AI_UNAVAILABLE' || (!rules.found.length && !repeated)) throw e;
+      d = repeated
+        ? { reply: 'Perfect! 👏 That is exactly right. Tell me more!' }
+        : { reply: `Almost! Small correction — we say: "${rules.better}". ${rules.found[0].tip}. Can you type it again?` };
+    }
+    let reply = String(d.reply || '').trim().slice(0, 1200) || 'Sorry, could you say that again?';
+    const correction = repeated && !rules.found.length ? null : mistakes.mergeCorrection(text, d.correction, rules) || undefined;
+    if (repeated && !correction && !/perfect|great|well done|excellent|correct|👏/i.test(reply)) reply = `Perfect! 👏 ${reply}`;
+    if (correction) {
+      mistakes.record(req.user._id, text, correction, rules.found, 'chat');
+      t.pendingFix = { better: correction.better, rule: rules.found[0]?.rule || 'ai', at: new Date() };
+    } else {
+      if (repeated) {
+        mistakes.markFixed(req.user._id, t.pendingFix.rule);
+        t.fixes = (t.fixes || 0) + 1;
+      } else mistakes.recordClean(req.user._id, text);
+      t.pendingFix = undefined;
+    }
+    const mine = await ChatMessage.create({ thread: t._id, user: req.user._id, role: 'user', text, correction, fixed: repeated && !correction });
     const theirs = await ChatMessage.create({
       thread: t._id, user: req.user._id, role: 'tutor', text: reply,
       suggestions: (Array.isArray(d.suggestions) ? d.suggestions : []).map(String).filter(Boolean).slice(0, 2),
@@ -149,7 +179,7 @@ router.post(
     const xpKey = `chatxp:${req.user._id}:${istDay()}`;
     const xpToday = Number((await cache.get(xpKey)) || 0);
     if (xpToday < 60) {
-      req.user.addXp(2);
+      req.user.addXp(repeated && !correction ? 4 : 2); // bonus for fixing a mistake
       req.user.markPractice();
       await req.user.save();
       await cache.set(xpKey, String(xpToday + 2), 36 * 3600);
@@ -159,7 +189,7 @@ router.post(
         await require('../models/Vocab').saveWords(req.user._id, theirs.words.map((w) => ({ word: w.word, meaning: w.meaning, example: '' })), { source: 'chat', sourceTitle: t.title });
       } catch {}
     }
-    res.json({ mine: out(mine), reply: out(theirs), usage: { used: used + 1, limit } });
+    res.json({ mine: out(mine), reply: out(theirs), fixed: repeated && !correction, usage: { used: used + 1, limit } });
   })
 );
 

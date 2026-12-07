@@ -16,6 +16,8 @@ const ChatThread = model(
       lastAt: { type: Date, default: Date.now, index: true },
       count: { type: Number, default: 0 },
       corrections: { type: Number, default: 0 },
+      fixes: { type: Number, default: 0 }, // corrections the learner then typed correctly
+      pendingFix: { better: String, rule: String, at: Date }, // waiting for the learner to repeat the right sentence
     },
     { timestamps: true }
   )
@@ -29,7 +31,8 @@ const ChatMessage = model(
       user: { type: Schema.Types.ObjectId, ref: 'User', index: true },
       role: { type: String, enum: ['user', 'tutor'] },
       text: String,
-      correction: { better: String, explain: String },
+      correction: { better: String, explain: String, points: [{ _id: false, wrong: String, right: String, tip: String, rule: String }] },
+      fixed: Boolean, // this message repeated an earlier correction correctly
       suggestions: [String],
       words: [{ word: String, meaning: String }],
     },

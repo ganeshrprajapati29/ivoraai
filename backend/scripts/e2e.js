@@ -630,6 +630,20 @@ const assert = (c, m) => {
     const l = await call('GET', '/api/chat/threads');
     assert(l.threads.length === 1 && l.usage.limit > 0, 'list');
   });
+  await step('mistake engine: chat tells the mistake, teaches it, confirms the fix', async () => {
+    const t = await call('POST', '/api/chat/threads', { mode: 'free' });
+    const r1 = await call('POST', `/api/chat/threads/${t.thread.id}/messages`, { text: 'I am having two brothers since five years' }).catch((e) => ({ err: e.message }));
+    if (r1.err) return `skipped (${r1.err})`;
+    assert(r1.mine.correction && /I have two brothers/i.test(r1.mine.correction.better), 'no correction: ' + JSON.stringify(r1.mine));
+    assert(r1.mine.correction.explain, 'no reason');
+    const r2 = await call('POST', `/api/chat/threads/${t.thread.id}/messages`, { text: r1.mine.correction.better });
+    assert(r2.fixed === true, 'repeat not recognised');
+    const m = await call('GET', '/api/mistakes');
+    assert(m.total >= 1 && m.fixed >= 1, 'not remembered');
+    const c = await call('POST', '/api/mistakes/check', { text: 'We discussed about it yesterday night.' });
+    assert(!c.correct && /discussed it last night/i.test(c.correction.better), 'check: ' + JSON.stringify(c));
+    return `"${r1.mine.correction.better}" · focus=${m.focus.map((f) => f.rule).join(',')}`;
+  });
   await step('text chat: AI reply with correction + suggestions', async () => {
     const r = await call('POST', `/api/chat/threads/${chatThread}/messages`, { text: 'yesterday i go to market with my friend' });
     assert(r.reply.text && r.reply.role === 'tutor', 'no reply');

@@ -93,7 +93,7 @@ function buildTutorInstructions(user, scenario, extra = {}) {
       `Lead the session like a real teacher, step by step:`,
       `1) Greet ${name} and say in one sentence what you'll practise today.`,
       `2) Model one target phrase, ask ${name} to repeat it, then ask a question where they must use it. Move through the phrases one by one.`,
-      `3) When they make a mistake with the grammar focus, correct it kindly and ask them to say the corrected sentence again.`,
+      `3) When they make a mistake (especially with the grammar focus), use the correction steps in the rules below.`,
       `4) After they've used most phrases, do a short free role-play about the lesson topic.`,
       `5) Finish by praising one specific thing and telling them one thing to practise next.`,
       lessonContent?.practicePrompt ? `A good first practice question: ${lessonContent.practicePrompt}` : ''
@@ -121,7 +121,7 @@ function buildTutorInstructions(user, scenario, extra = {}) {
     `Rules:`,
     ...HINDI_RULES(native),
     `- Keep each reply short (1-3 sentences) so the learner talks more than you. Always end with a question or a prompt to continue.`,
-    `- Gently correct important grammar or word mistakes right after the learner speaks: "Small tip: you can say '...'" then continue. Do not correct every tiny mistake.`,
+    ...require('./mistakes').tutorRules(native, extra.focusMistakes || [], true),
     `- If pronunciation of a word seems wrong (transcript looks odd), model the correct word clearly once and ask them to repeat.`,
     `- If the learner is silent or stuck, give them a simple sentence they can repeat.`,
     `- Be encouraging and non-judgmental. Praise real progress.`,

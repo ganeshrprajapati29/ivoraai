@@ -10,6 +10,7 @@ const { Payment, WalletTxn } = require('../models/Billing');
 const { Vocab } = require('../models/Vocab');
 const { QuizQuestion, QuizProgress } = require('../models/Quiz');
 const { ChatThread, ChatMessage } = require('../models/Chat');
+const { MistakeLog } = require('../services/mistakes');
 const { AuditLog, Broadcast } = require('../models/Admin');
 const notifyMod = require('../services/notify');
 const content = require('../services/content');
@@ -63,6 +64,11 @@ const RESOURCES = {
   'quiz-progress': {
     model: QuizProgress, label: 'Quiz answers (revision boxes)', icon: 'target', group: 'Learning', ro: true,
     fields: [F('user', 'Learner', 'user'), F('box', 'Box (0–5)', 'number'), F('right', 'Right', 'number'), F('wrong', 'Wrong', 'number'), F('due', 'Next revision', 'datetime'), F('lastAt', 'Last answered', 'datetime')], list: ['user', 'box', 'right', 'wrong', 'due'], search: [], sort: { lastAt: -1 },
+  },
+  'learner-mistakes': {
+    model: MistakeLog, label: 'Learner mistakes', icon: 'target', group: 'Learning', ro: true,
+    fields: [F('user', 'Learner', 'user'), F('title', 'Mistake'), F('rule', 'Rule'), F('count', 'Times', 'number'), F('fixed', 'Fixed by repeating', 'number'), F('learned', 'Learned', 'bool'), F('lastAt', 'Last', 'datetime')],
+    list: ['user', 'title', 'count', 'fixed', 'learned', 'lastAt'], search: ['title', 'rule'], sort: { lastAt: -1 },
   },
   'chat-threads': {
     model: ChatThread, label: 'Text chats', icon: 'mic', group: 'Learning', ro: true,
