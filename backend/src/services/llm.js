@@ -7,12 +7,20 @@ const { providerError, markOk } = require('./providers');
 const E = process.env;
 const PROVIDERS = () => [
   { id: 'openai', key: config.openai.apiKey, url: 'https://api.openai.com/v1', model: (fast) => (fast ? E.OPENAI_CHAT_MODEL || 'gpt-4o-mini' : require('./settings').settingsNow().ai?.feedbackModel || config.openai.feedbackModel) },
-  { id: 'gemini', key: E.GEMINI_API_KEY, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: () => E.GEMINI_MODEL || 'gemini-2.5-flash' },
+  // Google retires model names often (e.g. gemini-2.5-flash is closed to new keys), so several are tried in order
+  { id: 'gemini', key: E.GEMINI_API_KEY, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: () => E.GEMINI_MODEL || 'gemini-flash-latest', alts: ['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3-flash', 'gemini-2.5-flash-lite'] },
   { id: 'groq', key: E.GROQ_API_KEY, url: 'https://api.groq.com/openai/v1', model: () => E.GROQ_MODEL || 'llama-3.3-70b-versatile' },
   { id: 'custom', key: E.LLM_API_KEY, url: (E.LLM_BASE_URL || '').replace(/\/$/, ''), model: () => E.LLM_MODEL || 'gpt-4o-mini' },
 ].filter((p) => p.key && p.url);
 
 const down = {}; // provider id → time until which we skip it
+const goodModel = {}; // provider id → model that worked after the configured one was retired
+
+/** Models to try for a provider: the one that worked last, the configured one, then known alternatives. */
+function modelsFor(p, fast) {
+  const list = [goodModel[p.id], p.model(fast), ...(p.alts || [])].filter(Boolean);
+  return [...new Set(list)];
+}
 const lastUsed = { provider: null, at: null };
 
 /**
@@ -31,37 +39,53 @@ async function chat(o) {
   const order = [...list.filter((p) => !(down[p.id] > now)), ...list.filter((p) => down[p.id] > now)];
   let lastErr;
   for (const p of order) {
-    try {
-      const body = {
-        model: p.model(o.fast),
-        messages,
-        temperature: o.temperature ?? 0.6,
-        ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}),
-        ...(o.json ? { response_format: { type: 'json_object' } } : {}),
-      };
-      const res = await fetch(`${p.url}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(o.timeoutMs || 45000),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const err = providerError(p.id === 'openai' ? 'openai' : p.id, res.status, data);
-        if ([401, 402, 403, 429].includes(res.status)) down[p.id] = Date.now() + 10 * 60 * 1000;
-        lastErr = err;
-        continue;
+    const models = modelsFor(p, o.fast);
+    for (let mi = 0; mi < models.length; mi++) {
+      const model = models[mi];
+      try {
+        const body = {
+          model,
+          messages,
+          temperature: o.temperature ?? 0.6,
+          ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}),
+          ...(o.json ? { response_format: { type: 'json_object' } } : {}),
+        };
+        const res = await fetch(`${p.url}/chat/completions`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(o.timeoutMs || 45000),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = JSON.stringify(data).toLowerCase();
+          // Model retired / unknown → try the next model of the same provider (and any model the error suggests)
+          if (res.status === 404 || (res.status === 400 && msg.includes('model'))) {
+            const hint = JSON.stringify(data).match(/use (?:models\/)?([a-z0-9.\-]+)/i)?.[1];
+            if (hint && !models.includes(hint)) models.splice(mi + 1, 0, hint);
+            console.warn(`[llm] ${p.id} model ${model} not available (${res.status}) — trying the next one`);
+            lastErr = providerError(p.id, res.status, data);
+            continue;
+          }
+          const err = providerError(p.id === 'openai' ? 'openai' : p.id, res.status, data);
+          if ([401, 402, 403, 429].includes(res.status)) down[p.id] = Date.now() + 10 * 60 * 1000;
+          lastErr = err;
+          break;
+        }
+        const text = data.choices?.[0]?.message?.content || '';
+        if (p.id === 'openai') markOk('openai');
+        if (model !== p.model(o.fast)) goodModel[p.id] = model;
+        delete down[p.id];
+        lastUsed.provider = p.id;
+        lastUsed.model = model;
+        lastUsed.at = new Date().toISOString();
+        if (!o.json) return text;
+        return parseJson(text);
+      } catch (e) {
+        lastErr = e;
+        if (e.name === 'TimeoutError' || e.name === 'AbortError') down[p.id] = Date.now() + 60 * 1000;
+        break;
       }
-      const text = data.choices?.[0]?.message?.content || '';
-      if (p.id === 'openai') markOk('openai');
-      delete down[p.id];
-      lastUsed.provider = p.id;
-      lastUsed.at = new Date().toISOString();
-      if (!o.json) return text;
-      return parseJson(text);
-    } catch (e) {
-      lastErr = e;
-      if (e.name === 'TimeoutError' || e.name === 'AbortError') down[p.id] = Date.now() + 60 * 1000;
     }
   }
   throw lastErr && lastErr.code === 'AI_UNAVAILABLE'

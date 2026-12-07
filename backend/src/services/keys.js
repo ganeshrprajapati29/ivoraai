@@ -64,7 +64,7 @@ const CATALOG = [
     note: 'Text chat, fresh quiz questions, AI lessons and call feedback use OpenAI first, then Gemini, then Groq, then your own endpoint. Add ONE free key here (Gemini: aistudio.google.com/apikey · Groq: console.groq.com/keys) and everything works even without OpenAI credits.',
     keys: [
       ['GEMINI_API_KEY', 'Google Gemini API key (free tier)', S, { hint: 'aistudio.google.com → Get API key' }],
-      ['GEMINI_MODEL', 'Gemini model', 'text', { def: 'gemini-2.5-flash' }],
+      ['GEMINI_MODEL', 'Gemini model', 'text', { def: 'gemini-flash-latest', hint: 'Leave empty — the newest Flash model is picked automatically' }],
       ['GROQ_API_KEY', 'Groq API key (free tier, very fast)', S, { hint: 'console.groq.com → API Keys. Also used for speech-to-text backup.' }],
       ['GROQ_MODEL', 'Groq model', 'text', { def: 'llama-3.3-70b-versatile' }],
       ['GROQ_STT_MODEL', 'Groq speech-to-text model', 'text', { def: 'whisper-large-v3-turbo' }],
