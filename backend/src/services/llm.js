@@ -8,7 +8,7 @@ const E = process.env;
 const PROVIDERS = () => [
   { id: 'openai', key: config.openai.apiKey, url: 'https://api.openai.com/v1', model: (fast) => (fast ? E.OPENAI_CHAT_MODEL || 'gpt-4o-mini' : require('./settings').settingsNow().ai?.feedbackModel || config.openai.feedbackModel) },
   // Google retires model names often (e.g. gemini-2.5-flash is closed to new keys), so several are tried in order
-  { id: 'gemini', key: E.GEMINI_API_KEY, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: () => E.GEMINI_MODEL || 'gemini-flash-latest', alts: ['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'] },
+  { id: 'gemini', key: E.GEMINI_API_KEY, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: (fast) => E.GEMINI_MODEL || (fast ? 'gemini-flash-lite-latest' : 'gemini-flash-latest'), alts: ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'] },
   { id: 'groq', key: E.GROQ_API_KEY, url: 'https://api.groq.com/openai/v1', model: () => E.GROQ_MODEL || 'llama-3.3-70b-versatile' },
   { id: 'custom', key: E.LLM_API_KEY, url: (E.LLM_BASE_URL || '').replace(/\/$/, ''), model: () => E.LLM_MODEL || 'gpt-4o-mini' },
 ].filter((p) => p.key && p.url);
@@ -18,7 +18,7 @@ const goodModel = {}; // provider id → model that worked after the configured 
 
 /** Models to try for a provider: the one that worked last, the configured one, then known alternatives. */
 function modelsFor(p, fast) {
-  const list = [goodModel[p.id], p.model(fast), ...(p.alts || [])].filter(Boolean);
+  const list = [goodModel[`${p.id}:${!!fast}`], p.model(fast), ...(p.alts || [])].filter(Boolean);
   return [...new Set(list)];
 }
 const lastUsed = { provider: null, at: null };
@@ -76,7 +76,7 @@ async function chat(o) {
         }
         const text = data.choices?.[0]?.message?.content || '';
         if (p.id === 'openai') markOk('openai');
-        if (model !== p.model(o.fast)) goodModel[p.id] = model;
+        if (model !== p.model(o.fast)) goodModel[`${p.id}:${!!o.fast}`] = model;
         delete down[p.id];
         lastUsed.provider = p.id;
         lastUsed.model = model;
