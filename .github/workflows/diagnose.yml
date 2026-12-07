@@ -49,7 +49,7 @@ jobs:
           echo "== providers (deep)"; curl -s 'http://127.0.0.1:4777/health?deep=1' | head -c 600; echo
           echo "== call logs"; docker logs --since 24h ivora-backend-1 2>&1 | grep -iE 'simli|calls|keys|daily|provider|AI_UNAVAILABLE|error|llm|lesson|gemini|groq' | grep -viE 'otp' | tail -40 | cut -c1-400
           echo "== call list"; docker exec ivora-mongo-1 mongosh --quiet ivora --eval 'db.callsessions.find({}, {mode:1,tutorId:1,engine:1,durationSeconds:1,createdAt:1,user:1}).sort({createdAt:-1}).limit(20).forEach(d=>print(d.createdAt.toISOString()+" "+d.mode+" "+d.tutorId+" "+d.engine+" "+d.durationSeconds+"s user="+d.user))' 2>&1 | head -25
-          echo "== AI brain check"; docker exec ivora-backend-1 node scripts/llm-check.js 2>&1 | grep -vE '^\[keys\]' | cut -c1-300 | tail -12
+          echo "== AI brain check"; docker exec ivora-backend-1 node scripts/llm-check.js 2>&1 | grep -vE '^\[keys\]' | cut -c1-300 | tail -20
           echo "== tutor settings"; docker exec ivora-mongo-1 mongosh --quiet ivora --eval 'const s=db.settings.findOne({_id:"app"}); printjson({tutors: s && s.data && s.data.tutors, avatar: s && s.data && s.data.avatar, simliAuto: s && s.data && s.data.simliAuto})' 2>&1 | head -40
           echo "== recent calls"; docker exec ivora-mongo-1 mongosh --quiet ivora --eval 'db.callsessions.find({}, {mode:1,engine:1,avatarProvider:1,status:1,durationSeconds:1,simliSessionId:1,tutorId:1,createdAt:1,"transcript":{$slice:4}}).sort({createdAt:-1}).limit(6).forEach(d=>printjson(d))' 2>&1 | head -80
           REMOTE
