@@ -8,7 +8,7 @@ const E = process.env;
 const PROVIDERS = () => [
   { id: 'openai', key: config.openai.apiKey, url: 'https://api.openai.com/v1', model: (fast) => (fast ? E.OPENAI_CHAT_MODEL || 'gpt-4o-mini' : require('./settings').settingsNow().ai?.feedbackModel || config.openai.feedbackModel) },
   // Google retires model names often (e.g. gemini-2.5-flash is closed to new keys), so several are tried in order
-  { id: 'gemini', key: E.GEMINI_API_KEY, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: () => E.GEMINI_MODEL || 'gemini-flash-latest', alts: ['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3-flash', 'gemini-2.5-flash-lite'] },
+  { id: 'gemini', key: E.GEMINI_API_KEY, url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: () => E.GEMINI_MODEL || 'gemini-flash-latest', alts: ['gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'] },
   { id: 'groq', key: E.GROQ_API_KEY, url: 'https://api.groq.com/openai/v1', model: () => E.GROQ_MODEL || 'llama-3.3-70b-versatile' },
   { id: 'custom', key: E.LLM_API_KEY, url: (E.LLM_BASE_URL || '').replace(/\/$/, ''), model: () => E.LLM_MODEL || 'gpt-4o-mini' },
 ].filter((p) => p.key && p.url);
@@ -60,11 +60,13 @@ async function chat(o) {
         if (!res.ok) {
           const msg = JSON.stringify(data).toLowerCase();
           // Model retired / unknown → try the next model of the same provider (and any model the error suggests)
-          if (res.status === 404 || (res.status === 400 && msg.includes('model'))) {
+          // …and a busy model (503 "high demand") → its lighter sibling usually answers at once
+          if (res.status === 404 || res.status >= 500 || (res.status === 400 && msg.includes('model'))) {
             const hint = JSON.stringify(data).match(/use (?:models\/)?([a-z0-9.\-]+)/i)?.[1];
             if (hint && !models.includes(hint)) models.splice(mi + 1, 0, hint);
             console.warn(`[llm] ${p.id} model ${model} not available (${res.status}) — trying the next one`);
             lastErr = providerError(p.id, res.status, data);
+            if (mi === models.length - 1 && res.status >= 500) down[p.id] = Date.now() + 30 * 1000;
             continue;
           }
           const err = providerError(p.id === 'openai' ? 'openai' : p.id, res.status, data);
