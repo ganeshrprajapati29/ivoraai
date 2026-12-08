@@ -17,6 +17,9 @@ on:
       mic:
         description: speak or silent
         default: speak
+      face:
+        description: Face id to try (empty = the tutor's face)
+        default: ''
 
 permissions:
   contents: write
@@ -48,7 +51,7 @@ jobs:
           echo "TARGET=${VPS_USER:-root}@$VPS_HOST" >> $GITHUB_ENV
       - name: Start a Simli Auto session on the server
         run: |
-          $SSH "$TARGET" "docker exec -i ivora-backend-1 sh -c 'cat > /app/.probe-start.js && node /app/.probe-start.js ${{ inputs.tutor }} \"${{ inputs.voice }}\" \"${{ inputs.ttsmodel }}\"; rm -f /app/.probe-start.js'" < .github/probe/start-session.js | tee start.txt
+          $SSH "$TARGET" "docker exec -i ivora-backend-1 sh -c 'cat > /app/.probe-start.js && PROBE_FACE=${{ inputs.face }} node /app/.probe-start.js ${{ inputs.tutor }} \"${{ inputs.voice }}\" \"${{ inputs.ttsmodel }}\"; rm -f /app/.probe-start.js'" < .github/probe/start-session.js | tee start.txt
           ROOM=$(grep '^ROOM_JSON=' start.txt | sed 's/^ROOM_JSON=//' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("roomUrl",""))')
           echo "ROOM=$ROOM" >> $GITHUB_ENV
           SID=$(grep '^ROOM_JSON=' start.txt | sed 's/^ROOM_JSON=//' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("sessionId",""))')

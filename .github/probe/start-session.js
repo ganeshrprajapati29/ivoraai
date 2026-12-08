@@ -16,7 +16,7 @@ const { config } = require('./src/config');
   if (!process.argv[3] && !process.argv[4]) {
     // Exactly what a real app call sends
     const r = await require('./src/services/simliAuto').startAutoSession({
-      faceId: t.simliAutoFaceId, voiceId: t.simliVoiceId,
+      faceId: process.env.PROBE_FACE || t.simliAutoFaceId, voiceId: t.simliVoiceId,
       systemPrompt: `You are ${t.name}, a friendly Indian English teacher. Keep every reply to one short sentence.`,
       firstMessage: `Hello! I am ${t.name} from Ivora AI. Can you hear me clearly?`, maxSessionLength: 90,
     });
@@ -26,7 +26,7 @@ const { config } = require('./src/config');
   }
   const s = require('./src/services/settings').settingsNow().simliAuto || {};
   const body = {
-    faceId: t.simliAutoFaceId, ttsProvider: s.ttsProvider || 'Cartesia', ttsModel: process.argv[4] || ((s.ttsProvider || 'Cartesia') !== 'Cartesia' && s.ttsModel) || 'none', voiceId: process.argv[3] || t.simliVoiceId,
+    faceId: process.env.PROBE_FACE || t.simliAutoFaceId, ttsProvider: s.ttsProvider || 'Cartesia', ttsModel: process.argv[4] || ((s.ttsProvider || 'Cartesia') !== 'Cartesia' && s.ttsModel) || 'none', voiceId: process.argv[3] || t.simliVoiceId,
     systemPrompt: `You are ${t.name}, a friendly Indian English teacher. Keep every reply to one short sentence.`,
     firstMessage: `Hello! I am ${t.name} from Ivora AI. Can you hear me clearly?`,
     maxSessionLength: 90, maxIdleTime: 60, language: s.language || 'en', createTranscript: true, model: s.model,
