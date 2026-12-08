@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
-import '../widgets/media.dart';
+import '../widgets/auth_widgets.dart';
 import '../widgets/common.dart';
 import 'otp_screen.dart';
 
@@ -47,60 +47,84 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(title: const IvoraWordmark(width: 96), centerTitle: true),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Center(child: Illus('phone_otp', height: 150)),
-            const SizedBox(height: 18),
-            Text('What\'s your WhatsApp number?', style: t.headlineLarge),
-            const SizedBox(height: 10),
-            Text('We\'ll send a 6-digit code on WhatsApp. No password needed.',
-                style: t.bodyLarge?.copyWith(color: IvoraColors.slate)),
-            const SizedBox(height: 28),
-            Container(
-              decoration: BoxDecoration(color: IvoraColors.mist, borderRadius: BorderRadius.circular(16)),
-              padding: const EdgeInsets.only(left: 12),
-              child: Row(children: [
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _cc,
-                    borderRadius: BorderRadius.circular(14),
-                    items: _codes
-                        .map((c) => DropdownMenuItem(value: c.$1, child: Text('${c.$2} +${c.$1}', style: t.titleMedium)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _cc = v ?? '91'),
-                  ),
-                ),
-                Container(width: 1, height: 28, color: IvoraColors.line, margin: const EdgeInsets.symmetric(horizontal: 6)),
-                Expanded(
-                  child: TextField(
-                    controller: _phone,
-                    autofocus: true,
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(14)],
-                    style: t.titleLarge?.copyWith(letterSpacing: 1.2),
-                    decoration: const InputDecoration(hintText: 'Mobile number', fillColor: Colors.transparent),
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _send(),
-                  ),
-                ),
-              ]),
+    final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
+    final showError = _cc == '91' && digits.length >= 10 && !_valid;
+    return AuthLayout(
+      hero: Column(children: [
+        const TutorFaces(size: 58),
+        const SizedBox(height: 16),
+        const Text('Speak English with confidence',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.2)),
+        const SizedBox(height: 6),
+        Text('Your AI tutors are waiting to talk to you',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: .9), fontSize: 14)),
+        const SizedBox(height: 14),
+        const HeroPill(icon: Icons.verified_user_rounded, text: 'Login with WhatsApp — no password'),
+      ]),
+      children: [
+        Text('Enter your WhatsApp number', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text('We will send a 6-digit code on WhatsApp.', style: t.bodyMedium?.copyWith(color: IvoraColors.slate)),
+        const SizedBox(height: 18),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: BoxDecoration(
+            color: IvoraColors.paper,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: showError ? IvoraColors.red : _valid ? whatsappGreen : IvoraColors.line, width: _valid || showError ? 1.8 : 1.3),
+            boxShadow: [BoxShadow(color: IvoraColors.blue.withValues(alpha: .06), blurRadius: 14, offset: const Offset(0, 4))],
+          ),
+          padding: const EdgeInsets.only(left: 10, right: 12),
+          child: Row(children: [
+            DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _cc,
+                borderRadius: BorderRadius.circular(14),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded, color: IvoraColors.slate),
+                items: _codes.map((c) => DropdownMenuItem(value: c.$1, child: Text('${c.$2}  +${c.$1}', style: t.titleMedium))).toList(),
+                onChanged: (v) => setState(() => _cc = v ?? '91'),
+              ),
             ),
-            const Spacer(),
-            Text('By continuing you agree to our Terms of Use and Privacy Policy.',
-                textAlign: TextAlign.center, style: t.bodySmall),
-            const SizedBox(height: 14),
-            PrimaryButton(
-              label: 'Send code on WhatsApp',
-              loading: _loading,
-              onPressed: _valid ? _send : null,
+            Container(width: 1, height: 30, color: IvoraColors.line, margin: const EdgeInsets.symmetric(horizontal: 8)),
+            Expanded(
+              child: TextField(
+                controller: _phone,
+                autofocus: true,
+                keyboardType: TextInputType.phone,
+                autofillHints: const [AutofillHints.telephoneNumberNational],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(14)],
+                style: t.titleLarge?.copyWith(letterSpacing: 1.5, fontWeight: FontWeight.w600),
+                decoration: const InputDecoration(
+                  hintText: '98765 43210',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: EdgeInsets.symmetric(vertical: 18),
+                ),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _send(),
+              ),
+            ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: _valid ? const Icon(Icons.check_circle_rounded, key: ValueKey(1), color: whatsappGreen) : const SizedBox(key: ValueKey(0), width: 24),
             ),
           ]),
         ),
-      ),
+        if (showError) ...[
+          const SizedBox(height: 8),
+          Text('Please check the number — Indian mobile numbers start with 6, 7, 8 or 9.', style: t.bodySmall?.copyWith(color: IvoraColors.red)),
+        ],
+        const SizedBox(height: 18),
+        const TrustRow(items: [(Icons.lock_rounded, 'Safe & private'), (Icons.bolt_rounded, 'Login in 10 seconds'), (Icons.card_giftcard_rounded, 'Free to start')]),
+        const SizedBox(height: 18),
+      ],
+      bottom: Column(mainAxisSize: MainAxisSize.min, children: [
+        WhatsAppButton(label: 'Get code on WhatsApp', loading: _loading, onPressed: _valid ? _send : null),
+        const SizedBox(height: 10),
+        Text('By continuing you agree to our Terms of Use and Privacy Policy.', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: IvoraColors.slate)),
+      ]),
     );
   }
 }
