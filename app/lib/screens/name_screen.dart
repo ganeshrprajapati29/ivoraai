@@ -7,10 +7,9 @@ import '../theme.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
 import '../widgets/media.dart';
-import 'call_screen.dart';
 import 'onboarding_screen.dart';
 
-/// First screen after sign-in: your name → pick your tutor → video welcome call where the tutor sets you up.
+/// First screen after sign-in: your name → pick your tutor → that tutor guides the profile setup on screen.
 class NameScreen extends StatefulWidget {
   const NameScreen({super.key});
   @override
@@ -48,6 +47,7 @@ class _NameScreenState extends State<NameScreen> {
     }
   }
 
+  /// The chosen tutor now guides the profile setup on screen (no video call during setup).
   Future<void> _startWelcome() async {
     setState(() => _saving = true);
     try {
@@ -55,7 +55,7 @@ class _NameScreenState extends State<NameScreen> {
       if (!mounted) return;
       await IvoraVoice.instance.stop();
       if (!mounted) return;
-      await startWelcomeCall(context, _tutor);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const OnboardingScreen()));
     } catch (e) {
       if (mounted) showSnack(context, '$e');
     } finally {
@@ -89,7 +89,7 @@ class _NameScreenState extends State<NameScreen> {
                     const SizedBox(height: 22),
                     Text('What should we call you?', style: t.headlineLarge),
                     const SizedBox(height: 8),
-                    Text('Your tutor will use this name on your video calls.',
+                    Text('Your tutor will use this name in every lesson and call.',
                         style: t.bodyLarge?.copyWith(color: IvoraColors.slate)),
                     const SizedBox(height: 24),
                     TextField(
@@ -130,19 +130,14 @@ class _NameScreenState extends State<NameScreen> {
                     ),
                     const SizedBox(height: 12),
                     PrimaryButton(
-                      label: 'Start video call with ${chosen.name}',
-                      icon: Icons.videocam_rounded,
+                      label: 'Continue with ${chosen.name}',
+                      icon: Icons.arrow_forward_rounded,
                       loading: _saving,
                       onPressed: _startWelcome,
                     ),
-                    TextButton(
-                      onPressed: () async {
-                        await context.read<AppState>().updateProfile({'tutorId': _tutor});
-                        if (!context.mounted) return;
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const OnboardingScreen()));
-                      },
-                      child: const Text('Set up without video', style: TextStyle(color: IvoraColors.slate)),
-                    ),
+                    const SizedBox(height: 6),
+                    Text('${chosen.name} will guide you through your profile — it takes about a minute.',
+                        textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: IvoraColors.slate)),
                   ]),
           ),
         ),
