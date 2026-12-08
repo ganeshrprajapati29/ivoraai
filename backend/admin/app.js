@@ -544,7 +544,7 @@
           { name: 'name', label: 'Name', value: u.name },
           { name: 'city', label: 'City', value: u.city || '' },
           { name: 'level', label: 'Level', type: 'select', value: u.level, options: [['beginner', 'Beginner'], ['elementary', 'Elementary'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']] },
-          { name: 'tutorId', label: 'Tutor', type: 'select', value: u.tutorId, options: [['ivora', 'Ivora'], ['meera', 'Meera'], ['arjun', 'Arjun'], ['kabir', 'Kabir']] },
+          { name: 'tutorId', label: 'Tutor', type: 'select', value: u.tutorId, options: [['ivora', 'Ivora'], ['meera', 'Meera'], ['arjun', 'Arjun'], ['kabir', 'Kabir'], ['anaya', 'Anaya']] },
           { name: 'dailyGoalMinutes', label: 'Daily goal (minutes)', type: 'select', value: String(u.dailyGoalMinutes), options: [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20'], ['30', '30']] },
         ]);
         if (v) await run(null, () => api('/users/' + id, { method: 'PATCH', body: { ...v, dailyGoalMinutes: Number(v.dailyGoalMinutes) } }), 'Saved').then(refresh);
@@ -588,7 +588,7 @@
     Object.assign(cState, { mode: '', tutor: '', page: 1 }, preset || {});
     $('#page').innerHTML = `<div class="card"><div class="row" style="margin-bottom:14px">
       <select class="input" id="cm" style="width:auto"><option value="">All types</option><option value="talk">Video talk</option><option value="lesson">Video lesson</option><option value="voice">Voice chat</option><option value="help">Ask a doubt</option><option value="onboarding">Welcome call</option></select>
-      <select class="input" id="ct" style="width:auto"><option value="">All tutors</option><option>ivora</option><option>meera</option><option>arjun</option><option>kabir</option></select>
+      <select class="input" id="ct" style="width:auto"><option value="">All tutors</option><option>ivora</option><option>meera</option><option>arjun</option><option>kabir</option><option>anaya</option></select>
       </div><div id="cl"></div></div>`;
     $('#cm').value = cState.mode; $('#ct').value = cState.tutor;
     $('#cm').onchange = (e) => { cState.mode = e.target.value; cState.page = 1; loadCalls(); };

@@ -81,7 +81,7 @@ class _Blob extends StatelessWidget {
 class TutorFaces extends StatelessWidget {
   final double size;
   const TutorFaces({super.key, this.size = 52});
-  static const ids = ['ivora', 'arjun', 'meera', 'kabir'];
+  static const ids = ['ivora', 'arjun', 'anaya', 'meera', 'kabir'];
   @override
   Widget build(BuildContext context) => SizedBox(
         height: size,

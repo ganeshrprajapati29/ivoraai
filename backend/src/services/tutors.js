@@ -52,6 +52,17 @@ const base = [
     get autoFace() { return env.SIMLI_FACE_MALE_2_ID || '7e74d6e7-d559-4394-bd56-4923a3ab75ad'; },
     get autoVoice() { return env.SIMLI_VOICE_KABIR_ID || 'ac7ee4fa-25db-420d-bfff-f590d740aeb2'; }, // Cartesia "Hindi Calm Man" (Indian-accented English)
   },
+  {
+    id: 'anaya',
+    name: 'Anaya',
+    tagline: 'Confidence & fluency coach — speak without fear',
+    gender: 'female',
+    get voice() { return env.TUTOR_VOICE_ANAYA || 'sage'; },
+    style: 'Calm, confident and very encouraging. Helps shy learners speak in full sentences, builds fluency and confidence for small talk, presentations and daily life. Patiently corrects mistakes and makes the learner repeat until it sounds natural.',
+    color: '#F2683C',
+    get autoFace() { return env.SIMLI_FACE_ANAYA_ID || 'f8850b9f-422c-4f9e-a9ea-8d626f4d943a'; },
+    get autoVoice() { return env.SIMLI_VOICE_ANAYA_ID || '3b554273-4299-48b9-9aaf-eefd438e3941'; }, // Cartesia "Indian Lady"
+  },
 ];
 const ids = base.map((t) => t.id);
 

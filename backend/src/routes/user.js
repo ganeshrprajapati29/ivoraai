@@ -42,7 +42,7 @@ router.patch(
     if (Array.isArray(b.interests)) u.interests = b.interests.map(String).slice(0, 10);
     if ([5, 10, 15, 20, 30].includes(Number(b.dailyGoalMinutes))) u.dailyGoalMinutes = Number(b.dailyGoalMinutes);
     if (b.onboarded === true) u.onboarded = true;
-    if (['ivora', 'meera', 'arjun', 'kabir'].includes(b.tutorId)) u.tutorId = b.tutorId;
+    if (require('../services/tutors').tutorIds.includes(b.tutorId)) u.tutorId = b.tutorId;
     if (typeof b.notify === 'boolean') u.notify = b.notify;
     if (typeof b.city === 'string') u.city = b.city.trim().replace(/\s+/g, ' ').slice(0, 40) || undefined;
     if (Number.isInteger(b.reminderHour) && b.reminderHour >= 0 && b.reminderHour <= 23) u.reminderHour = b.reminderHour;

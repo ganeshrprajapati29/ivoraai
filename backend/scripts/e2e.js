@@ -262,7 +262,7 @@ const assert = (c, m) => {
   });
   await step('tutors roster', async () => {
     const r = await call('GET', '/api/tutors');
-    assert(r.tutors.length === 4, 'tutors missing');
+    assert(r.tutors.length === 5, 'tutors missing');
     return r.tutors.map((t) => t.name).join(', ');
   });
   let welcomeId;

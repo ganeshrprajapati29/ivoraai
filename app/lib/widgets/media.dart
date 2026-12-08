@@ -11,7 +11,7 @@ import '../theme.dart';
 ///   `assets/photos/<name>.webp`      lifestyle photos (stages, goals, heroes) + mesh backgrounds
 ///   `assets/roleplay/<name>.webp`    square role-play artwork
 class Media {
-  static const tutorIds = {'ivora', 'meera', 'arjun', 'kabir'};
+  static const tutorIds = {'ivora', 'meera', 'arjun', 'kabir', 'anaya'};
   static String tid(String id) => tutorIds.contains(id) ? id : 'ivora';
   static String portrait(String id) => 'assets/tutors/${tid(id)}.webp';
   static String full(String id) => 'assets/tutors/${tid(id)}_full.webp';

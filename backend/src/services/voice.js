@@ -10,7 +10,7 @@ const TTS_VOICE_ = () => process.env.OPENAI_TTS_VOICE || 'coral';
 const TTS_STYLE = (name) =>
   `You are ${name}, a warm, cheerful and patient English coach from India. Speak clear Indian English with a natural Indian accent, at a calm pace, like a friendly tutor on a video call.`;
 // Each tutor speaks with a voice of their own gender
-const TUTOR_TTS = { ivora: ['Ivora', 'coral'], meera: ['Meera', 'shimmer'], arjun: ['Arjun', 'ash'], kabir: ['Kabir', 'onyx'] };
+const TUTOR_TTS = { ivora: ['Ivora', 'coral'], meera: ['Meera', 'shimmer'], arjun: ['Arjun', 'ash'], kabir: ['Kabir', 'onyx'], anaya: ['Anaya', 'sage'] };
 
 /** Returns a public URL to an mp3 of the tutor saying `text`. Clips are cached on disk forever. */
 async function speak(text, { slow = false, tutorId = '' } = {}) {
