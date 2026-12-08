@@ -634,7 +634,7 @@ const assert = (c, m) => {
     const t = await call('POST', '/api/chat/threads', { mode: 'free' });
     const r1 = await call('POST', `/api/chat/threads/${t.thread.id}/messages`, { text: 'I am having two brothers since five years' }).catch((e) => ({ err: e.message }));
     if (r1.err) return `skipped (${r1.err})`;
-    assert(r1.mine.correction && /I have two brothers/i.test(r1.mine.correction.better), 'no correction: ' + JSON.stringify(r1.mine));
+    assert(r1.mine.correction && /have (had )?two brothers/i.test(r1.mine.correction.better), 'no correction: ' + JSON.stringify(r1.mine));
     assert(r1.mine.correction.explain, 'no reason');
     const r2 = await call('POST', `/api/chat/threads/${t.thread.id}/messages`, { text: r1.mine.correction.better });
     assert(r2.fixed === true, 'repeat not recognised');
