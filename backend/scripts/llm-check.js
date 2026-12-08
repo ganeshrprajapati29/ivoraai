@@ -38,5 +38,21 @@ const keys = require('../src/services/keys');
   } catch (e) {
     console.log('LLM FAIL', e.message);
   }
+  try {
+    const t1 = Date.now();
+    const v = await require('../src/services/voice').speak(`Quick voice check ${Date.now()}`, { tutorId: 'arjun' });
+    const size = Buffer.isBuffer(v) ? v.length : v?.audio?.length || v?.buffer?.length || JSON.stringify(v || '').length;
+    console.log('TTS OK', typeof v, size, `${Date.now() - t1}ms`);
+  } catch (e) {
+    console.log('TTS FAIL', e.message);
+  }
+  try {
+    const t2 = Date.now();
+    const { createRealtimeClientSecret } = require('../src/services/openai');
+    const r = await createRealtimeClientSecret({ user: { name: 'Test', level: 'beginner', nativeLanguage: 'Hindi', interests: [] }, scenario: { id: 'free_talk', title: 'Free talk', brief: '' }, safetyId: 'diag' });
+    console.log('REALTIME OK', String(r?.value || r?.client_secret?.value || r?.token || JSON.stringify(r)).slice(0, 6) + '…', `${Date.now() - t2}ms`);
+  } catch (e) {
+    console.log('REALTIME FAIL', e.message);
+  }
   process.exit(0);
 })();
