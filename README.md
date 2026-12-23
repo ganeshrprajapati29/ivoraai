@@ -7,7 +7,7 @@
 <p><b>An AI English-speaking coach for India: live video tutors with Indian-accent voices, a structured course, text chat, adaptive quizzes and instant feedback on every mistake.</b></p>
 
 <p>
-  <a href="https://github.com/ganeshrprajapati29/ivoraai/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ganeshrprajapati29/ivoraai?style=for-the-badge&color=5B6BFF&label=release" /></a>
+  <a href="https://github.com/ganeshrprajapati29/ivoraai/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.2.3-5B6BFF?style=for-the-badge" /></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" />
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white" />
   <img alt="Node.js" src="https://img.shields.io/badge/Node.js-18%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" />
