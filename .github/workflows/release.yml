@@ -1,0 +1,37 @@
+name: Create Release
+
+# Run from GitHub → Actions → "Create Release" → Run workflow.
+# Publishes a GitHub Release with notes from docs/releases/v<version>.md and the latest APK attached.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (without the "v"), e.g. 1.2.3
+        required: true
+        default: '1.2.3'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Get the latest APK
+        run: |
+          git fetch origin apk-builds
+          git show origin/apk-builds:ivora-ai.apk > "ivora-ai-v${{ inputs.version }}.apk"
+          ls -la *.apk
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ inputs.version }}"
+          NOTES="docs/releases/v$V.md"
+          [ -f "$NOTES" ] || NOTES="CHANGELOG.md"
+          TITLE="Ivora AI v$V"
+          [ "$V" = "1.2.3" ] && TITLE="Ivora AI v1.2.3 — Anaya, new login & tutor-guided setup"
+          gh release create "v$V" "ivora-ai-v$V.apk" --target main --title "$TITLE" --notes-file "$NOTES" --latest
